@@ -1,0 +1,58 @@
+﻿Command: dotnet run --project Tests/Issie.Tests -c Release
+[16:51:17 INF] EXPECTO? Running tests... <Expecto>
+[  2.839] WRN Parameter value 1099511627776 is too large for slot Buswidth, which holds a whole number: the component is unchanged
+  first load renumbered: []             
+  second load renumbered: []            
+  third load renumbered: []             
+  wire quality (routed -> separated):   
+  sheet          wires                ink      bends    crossings fanned net     ms  settles
+  crossedArrays     10     2541 ->    2569   40 ->  48     0 ->   28          0    0.9  at once
+  wrappedArrays     10     8120 ->   10966   49 ->  58     8 ->   36          0    2.0  at once
+  fanout            36     9366 ->    9002   99 ->  98     0 ->    0       3257    4.5  at once
+  staggeredFanout     8     3710 ->    4088   31 ->  36     8 ->    9       1725    0.8  at once
+  longFanout         8     9470 ->    8965   31 ->  34     7 ->   10       2835    2.3  at once
+  reg16x8           46    20494 ->   19214  143 -> 147    71 ->   76      12300   22.1  at once
+  tangle            24    11040 ->   10988   88 ->  81    28 ->   64       7988   11.0  at once
+  wires left crossing a symbol:         
+  one obstacle             0 of 845 placements
+  into a bottom port       0 of 805 placements
+  target behind source     0 of 845 placements
+  a wall of two            0 of 775 placements
+  climb past a mux         0 of 945 placements
+  crossedArrays  after a drag: fanned net        0/       0 ink     2509/    2509 crossings   28/  28
+  wrappedArrays  after a drag: fanned net        0/       0 ink    10876/   10876 crossings   36/  36
+  fanout         after a drag: fanned net     2938/    2938 ink     8683/    8683 crossings    0/   0
+  staggeredFanout after a drag: fanned net     2125/    2125 ink     4635/    4635 crossings    4/   4
+  longFanout     after a drag: fanned net     2760/    2760 ink     8890/    8890 crossings   10/  10
+  reg16x8        after a drag: fanned net    12082/   12082 ink    19004/   19004 crossings   78/  78
+  tangle         after a drag: fanned net     7725/    7725 ink    10725/   10725 crossings   60/  60
+  3cpu/eep1: 1908 bytes per cycle (1776 typed, 132 heap), 1126126 cycles allowed
+[ 44.849] ERR excbuftest-severity an error
+[ 44.849] WRN excbuftest-severity a warning
+[ 44.849] OUT excbuftest-severity a development-menu result
+[ 44.849] DBG excbuftest-severity a debug line
+[ 44.851] ERR uncaught exception in view: excbuftest-repeat
+[ 44.851] ERR uncaught exception in view: excbuftest-alternating one
+[ 44.851] ERR uncaught exception in view: excbuftest-alternating two
+[ 44.851] ERR uncaught exception in view: excbuftest-alternating one
+[ 44.851] ERR uncaught exception in view: excbuftest-source
+[ 44.851] ERR uncaught exception in update: excbuftest-source
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 1
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 2
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 3
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 4
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 5
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 6
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 7
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 8
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 9
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 10
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 11
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 12
+[ 44.851] ERR uncaught exception in window: excbuftest-cap 13
+[ 44.852] ERR uncaught exception in window: excbuftest-cap 14
+[ 44.854] WRN excbuftest-report a warning
+[ 44.854] ERR uncaught exception in promise: excbuftest-report an exception
+[16:52:14 INF] EXPECTO! 904 tests run in 00:00:57.1140872 for Issie – 904 passed, 2 ignored, 0 failed, 0 errored. Success! <Expecto>
+
+Full Exit code: 0; Wall time: 00:01:04.0806358

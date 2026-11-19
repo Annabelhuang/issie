@@ -1,0 +1,86 @@
+﻿HEAD: 26cbdec48efa6619d908883da95b9b84fb1fc799
+
+git status --porcelain=v1 --branch --untracked-files=all
+## master...origin/master
+ M Tests/Issie.Tests/Issie.Tests.fsproj
+ M Tests/Issie.Tests/Main.fs
+ M Tests/Issie.Tests/VerilogOutput.fs
+ M paket.lock
+ M src/Renderer/VerilogComponent/Verilog.fs
+ M src/Renderer/VerilogComponent/test/output/semantic/always_comb_case_repeated.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_comb_case_wrong_width.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_comb_repeated_case.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_ff_case_wrong_width.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_ff_repeated_case.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_vars_driven_sim.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_vars_driven_sim2.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_vars_driven_sim3.json
+ M src/Renderer/VerilogComponent/test/output/semantic/always_vars_driven_sim4.json
+ M src/Renderer/VerilogComponent/test/output/semantic/clk_output.json
+ M src/Renderer/VerilogComponent/test/output/semantic/cycle_always_comb.json
+ M src/Renderer/VerilogComponent/test/output/semantic/cycle_cont_assign.json
+ M src/Renderer/VerilogComponent/test/output/semantic/cycle_cont_assign_always.json
+ M src/Renderer/VerilogComponent/test/output/semantic/expression_wrong_number_width.json
+ M src/Renderer/VerilogComponent/test/output/semantic/variable_written_after_read.json
+ M src/Renderer/VerilogComponent/test/output/semantic/variable_written_after_read2.json
+ M src/Renderer/VerilogComponent/test/output/valid/8bit_counter.json
+ M src/Renderer/VerilogComponent/test/output/valid/a.json
+ M src/Renderer/VerilogComponent/test/output/valid/a0.json
+ M src/Renderer/VerilogComponent/test/output/valid/a1.json
+ M src/Renderer/VerilogComponent/test/output/valid/b.json
+ M src/Renderer/VerilogComponent/test/output/valid/case_encoder.json
+ M src/Renderer/VerilogComponent/test/output/valid/case_mux.json
+ M src/Renderer/VerilogComponent/test/output/valid/counter_gray.json
+ M src/Renderer/VerilogComponent/test/output/valid/counter_random.json
+ M src/Renderer/VerilogComponent/test/output/valid/counter_up.json
+ M src/Renderer/VerilogComponent/test/output/valid/counter_updown.json
+ M src/Renderer/VerilogComponent/test/output/valid/dff.json
+ M src/Renderer/VerilogComponent/test/output/valid/if-else-if_encoder.json
+ M src/Renderer/VerilogComponent/test/output/valid/if_decoder.json
+ M src/Renderer/VerilogComponent/test/output/valid/if_mux.json
+ M src/Renderer/VerilogComponent/test/output/valid/tff.json
+?? README.zh-CN.md
+?? Tests/Issie.Tests/VerilogFuzzer.fs
+
+git diff --stat
+ Tests/Issie.Tests/Issie.Tests.fsproj               |  1 +
+ Tests/Issie.Tests/Main.fs                          |  1 +
+ Tests/Issie.Tests/VerilogOutput.fs                 | 17 ++++++++------
+ paket.lock                                         |  2 +-
+ src/Renderer/VerilogComponent/Verilog.fs           | 27 +++++++++++-----------
+ .../output/semantic/always_comb_case_repeated.json |  2 +-
+ .../semantic/always_comb_case_wrong_width.json     |  2 +-
+ .../output/semantic/always_comb_repeated_case.json |  2 +-
+ .../semantic/always_ff_case_wrong_width.json       |  2 +-
+ .../output/semantic/always_ff_repeated_case.json   |  2 +-
+ .../output/semantic/always_vars_driven_sim.json    |  2 +-
+ .../output/semantic/always_vars_driven_sim2.json   |  2 +-
+ .../output/semantic/always_vars_driven_sim3.json   |  2 +-
+ .../output/semantic/always_vars_driven_sim4.json   |  2 +-
+ .../test/output/semantic/clk_output.json           |  2 +-
+ .../test/output/semantic/cycle_always_comb.json    |  2 +-
+ .../test/output/semantic/cycle_cont_assign.json    |  2 +-
+ .../output/semantic/cycle_cont_assign_always.json  |  2 +-
+ .../semantic/expression_wrong_number_width.json    |  2 +-
+ .../semantic/variable_written_after_read.json      |  2 +-
+ .../semantic/variable_written_after_read2.json     |  2 +-
+ .../test/output/valid/8bit_counter.json            |  2 +-
+ .../VerilogComponent/test/output/valid/a.json      |  2 +-
+ .../VerilogComponent/test/output/valid/a0.json     |  2 +-
+ .../VerilogComponent/test/output/valid/a1.json     |  2 +-
+ .../VerilogComponent/test/output/valid/b.json      |  2 +-
+ .../test/output/valid/case_encoder.json            |  2 +-
+ .../test/output/valid/case_mux.json                |  2 +-
+ .../test/output/valid/counter_gray.json            |  2 +-
+ .../test/output/valid/counter_random.json          |  2 +-
+ .../test/output/valid/counter_up.json              |  2 +-
+ .../test/output/valid/counter_updown.json          |  2 +-
+ .../VerilogComponent/test/output/valid/dff.json    |  2 +-
+ .../test/output/valid/if-else-if_encoder.json      |  2 +-
+ .../test/output/valid/if_decoder.json              |  2 +-
+ .../VerilogComponent/test/output/valid/if_mux.json |  2 +-
+ .../VerilogComponent/test/output/valid/tff.json    |  2 +-
+ 37 files changed, 59 insertions(+), 53 deletions(-)
+
+git diff --cached --name-status
+(empty)

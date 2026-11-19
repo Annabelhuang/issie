@@ -1,0 +1,26 @@
+﻿Command: dotnet run --project Tests/Issie.Tests -c Release -- --filter Issie.VerilogFuzzer --summary
+[16:50:42 INF] EXPECTO? Running tests... <Expecto>
+[16:50:43 INF] EXPECTO! 16 tests run in 00:00:01.3985386 for Issie.VerilogFuzzer – 16 passed, 0 ignored, 0 failed, 0 errored. Success! <Expecto>
+[16:50:43 INF] EXPECTO?! Summary...
+Passed:  16
+	Issie.VerilogFuzzer.generated round-trips.Test ID 10, Seed 5010
+	Issie.VerilogFuzzer.generated round-trips.Test ID 9, Seed 5009
+	Issie.VerilogFuzzer.generated round-trips.Test ID 8, Seed 5008
+	Issie.VerilogFuzzer.generated round-trips.Test ID 7, Seed 5007
+	Issie.VerilogFuzzer.generated round-trips.Test ID 6, Seed 5006
+	Issie.VerilogFuzzer.generated round-trips.Test ID 5, Seed 5005
+	Issie.VerilogFuzzer.generated round-trips.Test ID 4, Seed 5004
+	Issie.VerilogFuzzer.generated round-trips.Test ID 3, Seed 5003
+	Issie.VerilogFuzzer.generated round-trips.Test ID 2, Seed 5002
+	Issie.VerilogFuzzer.generated round-trips.Test ID 1, Seed 5001
+	Issie.VerilogFuzzer.classifies sheet build failure
+	Issie.VerilogFuzzer.classifies semantic failure
+	Issie.VerilogFuzzer.classifies syntax failure
+	Issie.VerilogFuzzer.imports the exported fixed AND circuit
+	Issie.VerilogFuzzer.classifies export failure
+	Issie.VerilogFuzzer.exports a fixed two-input AND circuit
+Ignored:  0
+Failed:   0
+Errored:  0 <Expecto>
+
+VerilogFuzzer Exit code: 0; Wall time: 00:00:13.2244199

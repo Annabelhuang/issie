@@ -353,13 +353,13 @@ let fastOutputDefinition (vType:VMode) (fc: FastComponent) (opn: OutputPortNumbe
     let vDef = getVPortOutWithSlice fc opn
 
     match fc.FType, fc.AccessPath with
-    | Output n, [] -> $"output {vDef};\n"
+    | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
     | DFF, _
     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
     | Input _, _ -> failwithf "Legacy Input component types should never occur"
     | Input1 (n, _), [] ->
         match vType with 
-        | ForSynthesis -> $"input {vDef};\n"
+        | ForSynthesis -> $"input bit {vDef.TrimStart()};\n"
         | ForSimulation -> $"reg {vDef} = {getZeros n};\n"
     | Register n, _
     | RegisterE n, _ 
@@ -404,7 +404,7 @@ let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
 
     | NotConnected -> ""
 
-    | Not -> sprintf "assign %s = ! %s;\n" (outs 0) (ins 0)
+    | Not -> sprintf "assign %s = ~ %s;\n" (outs 0) (ins 0)
     | GateN (gateType, n) -> sprintf "assign %s = %s;\n" (outs 0) (getVerilogNInputBinaryOp fc.FType ins)
     | DFFE
     | RegisterE _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : %s{outs 0};\n"
@@ -579,6 +579,15 @@ let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
         |ASR -> $"assign %s{output} = $signed(%s{input}) >>> %s{shifter};\n"
 /// return the header of the main verilog module with hardware inputs and outputs in header.
 let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulation) =
+    let extraPorts, extraDeclarations =
+        match vType, profile with
+        | ForSynthesis, Release when not (Array.isEmpty fs.FClockedComps) ->
+            [| "clk" |], "input bit clk;"
+        | ForSynthesis, Debug ->
+            [| "debug_clk"; "RS232_Rx_TTL"; "RS232_Tx_TTL" |],
+            "input bit debug_clk;\ninput bit RS232_Rx_TTL;\noutput bit RS232_Tx_TTL;"
+        | _ -> [||], ""
+
     Array.append
         fs.FGlobalInputComps
         (Array.filter (fun fc -> isOutput fc.FType && fc.AccessPath = []) fs.FOrderedComps)
@@ -589,20 +598,12 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
                 [| fc.VerilogOutputName[0] |]
             | Input1 _, [] |Input _, [] when vType = ForSynthesis -> [| fc.VerilogOutputName[0] |]
             | _ -> [||])
-    |> Array.append (
-        match vType with
-        | ForSynthesis -> match profile with | Release -> [|"clk"|] | Debug -> [|"debug_clk"; "RS232_Rx_TTL"; "RS232_Tx_TTL"|]
-        | ForSimulation -> [||])
+    |> Array.append extraPorts
     |> String.concat ",\n\t"
     |> (fun header -> 
-            let clock =
-                match (vType, profile) with
-                | (ForSimulation, _) -> ""
-                | (ForSynthesis, Release) -> "input clk;"
-                | (ForSynthesis, Debug) -> "input debug_clk;\ninput RS232_Rx_TTL;\noutput RS232_Tx_TTL;"
             // a sheet with no inputs or outputs would otherwise give "module main (\n\t);"
             let ports = if header = "" then "" else $" (\n\t{header})"
-            $"module main{ports};\n{clock}")
+            $"module main{ports};\n{extraDeclarations}")
     |> fun s -> [| s |]
 
 /// return the wire and reg definitions needed to make the verilog design work.

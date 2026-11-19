@@ -65,6 +65,7 @@ let main argv =
         SimBenchmark.tests
         KeyBindingTests.tests
         VerilogOutput.tests
+        VerilogFuzzer.tests
         ExceptionBuffer.tests
         SourceHygiene.tests
         CarrierTests.tests

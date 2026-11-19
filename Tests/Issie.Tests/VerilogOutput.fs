@@ -60,7 +60,7 @@ let private assignRhs (name: string) (v: string) =
 /// Names declared as a port, net or variable, one line at a time.
 /// Only sound for the declaration style this module emits: one name per line.
 let private declaredNames (v: string) =
-    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg)\s+(?:reg\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
+    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg)\s+(?:(?:bit|reg)\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
     |> Seq.map (fun m -> m.Groups[1].Value)
     |> Set.ofSeq
 
@@ -100,7 +100,7 @@ let private instantiations (v: string) =
 //------------------------------------------------------------------------------------------//
 
 /// Evaluate the fragment of Verilog expression syntax the gate emitter uses: identifiers,
-/// ! & | ^ and parentheses, over one-bit values. Precedence, tightest first: ! & ^ |.
+/// ! ~ & | ^ and parentheses, over one-bit values. Unary operators bind before & ^ |.
 /// Anything outside that fragment fails the test rather than being guessed at.
 let evalBitExpr (env: Map<string, int>) (expr: string) : int =
     let chars =
@@ -124,7 +124,7 @@ let evalBitExpr (env: Map<string, int>) (expr: string) : int =
         | _ -> v, rest
     and pUnary cs =
         match cs with
-        | '!' :: t -> let v, r = pUnary t in (1 - v), r
+        | ('!' | '~') :: t -> let v, r = pUnary t in (1 - v), r
         | '(' :: t ->
             match pOr t with
             | v, ')' :: r -> v, r
@@ -364,8 +364,9 @@ let tests =
 
             test "Not" {
                 let rhs = dutVerilog Not [ 1 ] [ 1 ] |> assignRhs "DUT"
-                Expect.equal (evalBitExpr (Map [ "I0", 0 ]) rhs) 1 "!0 = 1"
-                Expect.equal (evalBitExpr (Map [ "I0", 1 ]) rhs) 0 "!1 = 0"
+                Expect.isMatch rhs @"^~\s*I0$" "NOT should emit the importer's bitwise negation syntax"
+                Expect.equal (evalBitExpr (Map [ "I0", 0 ]) rhs) 1 "~0 = 1 for one bit"
+                Expect.equal (evalBitExpr (Map [ "I0", 1 ]) rhs) 0 "~1 = 0 for one bit"
             }
         ]
 
@@ -374,6 +375,23 @@ let tests =
         //-------------------------------------------------------------------------------------//
 
         testList "constructs" [
+            test "synthesis declares scalar and vector ports with bit" {
+                let scalar = dutVerilog Not [ 1 ] [ 1 ]
+                Expect.isMatch scalar @"\binput\s+bit\s+I0\s*;" "Expected a typed scalar input"
+                Expect.isMatch scalar @"\boutput\s+bit\s+O0\s*;" "Expected a typed scalar output"
+
+                let vector = dutVerilog (NbitsNot 4) [ 4 ] [ 4 ]
+                Expect.isMatch vector @"\binput\s+bit\s*\[3:0\]\s+I0\s*;" "Expected a typed 4-bit input"
+                Expect.isMatch vector @"\boutput\s+bit\s*\[3:0\]\s+O0\s*;" "Expected a typed 4-bit output"
+            }
+
+            test "combinational synthesis omits the clock port" {
+                let verilog = dutVerilog (GateN(And, 2)) [ 1; 1 ] [ 1 ]
+                Expect.isMatch verilog @"\bmodule\s+main\s*\(\s*I[01]\s*,\s*I[01]\s*,\s*O0\s*\)\s*;"
+                    "Expected only data ports in the combinational module header"
+                Expect.isFalse (Regex.IsMatch(verilog, @"\bclk\b")) "Expected no clock in combinational output"
+            }
+
             test "constants are emitted in hex" {
                 // 200 decimal is c8 hex: printing the decimal digits after 'h would give 8'h200,
                 // which Verilog reads as 0x200 and truncates to 8 bits, i.e. zero
@@ -519,6 +537,8 @@ let tests =
         testList "mixed sheet" [
             test "no undeclared net is used" {
                 let body = mainModule (verilogOf Verilog.ForSynthesis Verilog.Release (mixedCanvas ()))
+                Expect.isMatch body @"\bmodule\s+main\s*\(\s*clk\s*," "A sequential sheet exposes clk in the module header"
+                Expect.stringContains body "input bit clk;" "A sequential sheet declares its clock input"
                 let undeclared = Set.difference (usedNames body) (declaredNames body)
                 Expect.isEmpty undeclared $"undeclared names %A{undeclared} in:\n{body}"
             }
@@ -534,7 +554,7 @@ let tests =
                     @ targets @"always\s*@\(posedge clk\)\s*([^<]+)<="
                 Expect.equal (List.distinct driven) driven $"a net is driven twice in:\n{body}"
                 let inputs =
-                    Regex.Matches(body, @"(?m)^\s*input\s+(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
+                    Regex.Matches(body, @"(?m)^\s*input\s+(?:bit\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
                     |> Seq.map (fun m -> m.Groups[1].Value)
                     |> Set.ofSeq
                 let undriven =
@@ -546,7 +566,7 @@ let tests =
                 let v = verilogOf Verilog.ForSimulation Verilog.Release (mixedCanvas ())
                 Expect.stringContains v "reg clk;" "clock is a reg driven by the testbench"
                 Expect.stringContains v "$display" "outputs are displayed"
-                Expect.isFalse (v.Contains "input clk;") "clock is not a port"
+                Expect.isFalse (Regex.IsMatch(v, @"\binput\s+(?:bit\s+)?clk\s*;")) "clock is not a port"
             }
         ]
     ]

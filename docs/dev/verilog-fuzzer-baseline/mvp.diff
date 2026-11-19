@@ -1,0 +1,409 @@
+diff --git a/Tests/Issie.Tests/Issie.Tests.fsproj b/Tests/Issie.Tests/Issie.Tests.fsproj
+index 637da10a0..358c18f0d 100644
+--- a/Tests/Issie.Tests/Issie.Tests.fsproj
++++ b/Tests/Issie.Tests/Issie.Tests.fsproj
+@@ -48,6 +48,7 @@
+     <Compile Include="KeyBindingTests.fs" />
+     <Compile Include="VerilogOutput.fs" />
+     <Compile Include="VerilogCompiler.fs" />
++    <Compile Include="VerilogFuzzer.fs" />
+     <Compile Include="ExceptionBuffer.fs" />
+     <Compile Include="SourceHygiene.fs" />
+     <Compile Include="CarrierTests.fs" />
+diff --git a/Tests/Issie.Tests/Main.fs b/Tests/Issie.Tests/Main.fs
+index 8aa238ea9..76e9b26f0 100644
+--- a/Tests/Issie.Tests/Main.fs
++++ b/Tests/Issie.Tests/Main.fs
+@@ -65,6 +65,7 @@ let main argv =
+         SimBenchmark.tests
+         KeyBindingTests.tests
+         VerilogOutput.tests
++        VerilogFuzzer.tests
+         ExceptionBuffer.tests
+         SourceHygiene.tests
+         CarrierTests.tests
+diff --git a/Tests/Issie.Tests/VerilogOutput.fs b/Tests/Issie.Tests/VerilogOutput.fs
+index 4bd38164b..4123fa041 100644
+--- a/Tests/Issie.Tests/VerilogOutput.fs
++++ b/Tests/Issie.Tests/VerilogOutput.fs
+@@ -60,7 +60,7 @@ let private assignRhs (name: string) (v: string) =
+ /// Names declared as a port, net or variable, one line at a time.
+ /// Only sound for the declaration style this module emits: one name per line.
+ let private declaredNames (v: string) =
+-    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg)\s+(?:reg\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
++    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg)\s+(?:(?:bit|reg)\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
+     |> Seq.map (fun m -> m.Groups[1].Value)
+     |> Set.ofSeq
+ 
+@@ -100,7 +100,7 @@ let private instantiations (v: string) =
+ //------------------------------------------------------------------------------------------//
+ 
+ /// Evaluate the fragment of Verilog expression syntax the gate emitter uses: identifiers,
+-/// ! & | ^ and parentheses, over one-bit values. Precedence, tightest first: ! & ^ |.
++/// ! ~ & | ^ and parentheses, over one-bit values. Unary operators bind before & ^ |.
+ /// Anything outside that fragment fails the test rather than being guessed at.
+ let evalBitExpr (env: Map<string, int>) (expr: string) : int =
+     let chars =
+@@ -124,7 +124,7 @@ let evalBitExpr (env: Map<string, int>) (expr: string) : int =
+         | _ -> v, rest
+     and pUnary cs =
+         match cs with
+-        | '!' :: t -> let v, r = pUnary t in (1 - v), r
++        | ('!' | '~') :: t -> let v, r = pUnary t in (1 - v), r
+         | '(' :: t ->
+             match pOr t with
+             | v, ')' :: r -> v, r
+@@ -364,8 +364,9 @@ let tests =
+ 
+             test "Not" {
+                 let rhs = dutVerilog Not [ 1 ] [ 1 ] |> assignRhs "DUT"
+-                Expect.equal (evalBitExpr (Map [ "I0", 0 ]) rhs) 1 "!0 = 1"
+-                Expect.equal (evalBitExpr (Map [ "I0", 1 ]) rhs) 0 "!1 = 0"
++                Expect.isMatch rhs @"^~\s*I0$" "NOT should emit the importer's bitwise negation syntax"
++                Expect.equal (evalBitExpr (Map [ "I0", 0 ]) rhs) 1 "~0 = 1 for one bit"
++                Expect.equal (evalBitExpr (Map [ "I0", 1 ]) rhs) 0 "~1 = 0 for one bit"
+             }
+         ]
+ 
+@@ -374,6 +375,23 @@ let tests =
+         //-------------------------------------------------------------------------------------//
+ 
+         testList "constructs" [
++            test "synthesis declares scalar and vector ports with bit" {
++                let scalar = dutVerilog Not [ 1 ] [ 1 ]
++                Expect.isMatch scalar @"\binput\s+bit\s+I0\s*;" "Expected a typed scalar input"
++                Expect.isMatch scalar @"\boutput\s+bit\s+O0\s*;" "Expected a typed scalar output"
++
++                let vector = dutVerilog (NbitsNot 4) [ 4 ] [ 4 ]
++                Expect.isMatch vector @"\binput\s+bit\s*\[3:0\]\s+I0\s*;" "Expected a typed 4-bit input"
++                Expect.isMatch vector @"\boutput\s+bit\s*\[3:0\]\s+O0\s*;" "Expected a typed 4-bit output"
++            }
++
++            test "combinational synthesis omits the clock port" {
++                let verilog = dutVerilog (GateN(And, 2)) [ 1; 1 ] [ 1 ]
++                Expect.isMatch verilog @"\bmodule\s+main\s*\(\s*I[01]\s*,\s*I[01]\s*,\s*O0\s*\)\s*;"
++                    "Expected only data ports in the combinational module header"
++                Expect.isFalse (Regex.IsMatch(verilog, @"\bclk\b")) "Expected no clock in combinational output"
++            }
++
+             test "constants are emitted in hex" {
+                 // 200 decimal is c8 hex: printing the decimal digits after 'h would give 8'h200,
+                 // which Verilog reads as 0x200 and truncates to 8 bits, i.e. zero
+@@ -519,6 +537,8 @@ let tests =
+         testList "mixed sheet" [
+             test "no undeclared net is used" {
+                 let body = mainModule (verilogOf Verilog.ForSynthesis Verilog.Release (mixedCanvas ()))
++                Expect.isMatch body @"\bmodule\s+main\s*\(\s*clk\s*," "A sequential sheet exposes clk in the module header"
++                Expect.stringContains body "input bit clk;" "A sequential sheet declares its clock input"
+                 let undeclared = Set.difference (usedNames body) (declaredNames body)
+                 Expect.isEmpty undeclared $"undeclared names %A{undeclared} in:\n{body}"
+             }
+@@ -534,7 +554,7 @@ let tests =
+                     @ targets @"always\s*@\(posedge clk\)\s*([^<]+)<="
+                 Expect.equal (List.distinct driven) driven $"a net is driven twice in:\n{body}"
+                 let inputs =
+-                    Regex.Matches(body, @"(?m)^\s*input\s+(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
++                    Regex.Matches(body, @"(?m)^\s*input\s+(?:bit\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
+                     |> Seq.map (fun m -> m.Groups[1].Value)
+                     |> Set.ofSeq
+                 let undriven =
+@@ -546,7 +566,7 @@ let tests =
+                 let v = verilogOf Verilog.ForSimulation Verilog.Release (mixedCanvas ())
+                 Expect.stringContains v "reg clk;" "clock is a reg driven by the testbench"
+                 Expect.stringContains v "$display" "outputs are displayed"
+-                Expect.isFalse (v.Contains "input clk;") "clock is not a port"
++                Expect.isFalse (Regex.IsMatch(v, @"\binput\s+(?:bit\s+)?clk\s*;")) "clock is not a port"
+             }
+         ]
+     ]
+diff --git a/src/Renderer/VerilogComponent/Verilog.fs b/src/Renderer/VerilogComponent/Verilog.fs
+index cb2b31021..0bcfd6076 100644
+--- a/src/Renderer/VerilogComponent/Verilog.fs
++++ b/src/Renderer/VerilogComponent/Verilog.fs
+@@ -353,13 +353,13 @@ let fastOutputDefinition (vType:VMode) (fc: FastComponent) (opn: OutputPortNumbe
+     let vDef = getVPortOutWithSlice fc opn
+ 
+     match fc.FType, fc.AccessPath with
+-    | Output n, [] -> $"output {vDef};\n"
++    | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
+     | DFF, _
+     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
+     | Input _, _ -> failwithf "Legacy Input component types should never occur"
+     | Input1 (n, _), [] ->
+         match vType with 
+-        | ForSynthesis -> $"input {vDef};\n"
++        | ForSynthesis -> $"input bit {vDef.TrimStart()};\n"
+         | ForSimulation -> $"reg {vDef} = {getZeros n};\n"
+     | Register n, _
+     | RegisterE n, _ 
+@@ -404,7 +404,7 @@ let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
+ 
+     | NotConnected -> ""
+ 
+-    | Not -> sprintf "assign %s = ! %s;\n" (outs 0) (ins 0)
++    | Not -> sprintf "assign %s = ~ %s;\n" (outs 0) (ins 0)
+     | GateN (gateType, n) -> sprintf "assign %s = %s;\n" (outs 0) (getVerilogNInputBinaryOp fc.FType ins)
+     | DFFE
+     | RegisterE _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : %s{outs 0};\n"
+@@ -579,6 +579,15 @@ let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
+         |ASR -> $"assign %s{output} = $signed(%s{input}) >>> %s{shifter};\n"
+ /// return the header of the main verilog module with hardware inputs and outputs in header.
+ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulation) =
++    let extraPorts, extraDeclarations =
++        match vType, profile with
++        | ForSynthesis, Release when not (Array.isEmpty fs.FClockedComps) ->
++            [| "clk" |], "input bit clk;"
++        | ForSynthesis, Debug ->
++            [| "debug_clk"; "RS232_Rx_TTL"; "RS232_Tx_TTL" |],
++            "input bit debug_clk;\ninput bit RS232_Rx_TTL;\noutput bit RS232_Tx_TTL;"
++        | _ -> [||], ""
++
+     Array.append
+         fs.FGlobalInputComps
+         (Array.filter (fun fc -> isOutput fc.FType && fc.AccessPath = []) fs.FOrderedComps)
+@@ -589,20 +598,12 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
+                 [| fc.VerilogOutputName[0] |]
+             | Input1 _, [] |Input _, [] when vType = ForSynthesis -> [| fc.VerilogOutputName[0] |]
+             | _ -> [||])
+-    |> Array.append (
+-        match vType with
+-        | ForSynthesis -> match profile with | Release -> [|"clk"|] | Debug -> [|"debug_clk"; "RS232_Rx_TTL"; "RS232_Tx_TTL"|]
+-        | ForSimulation -> [||])
++    |> Array.append extraPorts
+     |> String.concat ",\n\t"
+     |> (fun header -> 
+-            let clock =
+-                match (vType, profile) with
+-                | (ForSimulation, _) -> ""
+-                | (ForSynthesis, Release) -> "input clk;"
+-                | (ForSynthesis, Debug) -> "input debug_clk;\ninput RS232_Rx_TTL;\noutput RS232_Tx_TTL;"
+             // a sheet with no inputs or outputs would otherwise give "module main (\n\t);"
+             let ports = if header = "" then "" else $" (\n\t{header})"
+-            $"module main{ports};\n{clock}")
++            $"module main{ports};\n{extraDeclarations}")
+     |> fun s -> [| s |]
+ 
+ /// return the wire and reg definitions needed to make the verilog design work.
+diff --git a/Tests/Issie.Tests/VerilogFuzzer.fs b/Tests/Issie.Tests/VerilogFuzzer.fs
+new file mode 100644
+index 000000000..92b6d03ee
+--- /dev/null
++++ b/Tests/Issie.Tests/VerilogFuzzer.fs
+@@ -0,0 +1,217 @@
++module VerilogFuzzer
++
++open System.Text.RegularExpressions
++open Expecto
++open CommonTypes
++open CanvasBuilder
++open SimGraphTypes
++open SimTypes
++
++let fixedAndCanvas () : CanvasState =
++    let inputA = makeComp 1 0 1 (Input1(1, None)) "A"
++    let inputB = makeComp 2 0 1 (Input1(1, None)) "B"
++    let andGate = makeComp 3 2 1 (GateN(And, 2)) "AND_GATE"
++    let output = makeComp 4 1 0 (Output 1) "Y"
++
++    let components = [ inputA; inputB; andGate; output ]
++
++    let connections =
++        [ conn inputA 0 andGate 0
++          conn inputB 0 andGate 1
++          conn andGate 0 output 0 ]
++
++    components, connections
++
++let exportFixedAnd () : string =
++    fixedAndCanvas ()
++    |> VerilogOutput.verilogOf Verilog.ForSynthesis Verilog.Release
++
++/// Builds a chain of one-bit gates. Each binary gate gets a fresh second input.
++let generateCanvas (seed: int) (gateCount: int) : CanvasState =
++    let random = System.Random seed
++    let gateTypes = [| GateN(And, 2), 2; GateN(Or, 2), 2; GateN(Xor, 2), 2; Not, 1 |]
++    let firstInput = makeComp 1 0 1 (Input1(1, None)) "A"
++
++    let addGate (previous, components, connections) index =
++        let gateType, inputCount = gateTypes[random.Next gateTypes.Length]
++        let gate = makeComp (2 * index) inputCount 1 gateType $"G{index}"
++        let fromPrevious = conn previous 0 gate 0
++
++        match inputCount with
++        | 1 -> gate, gate :: components, fromPrevious :: connections
++        | _ ->
++            let input = makeComp (2 * index + 1) 0 1 (Input1(1, None)) $"I{index}"
++            gate, gate :: input :: components, conn input 0 gate 1 :: fromPrevious :: connections
++
++    let lastGate, components, connections =
++        [ 1 .. gateCount ] |> List.fold addGate (firstInput, [ firstInput ], [])
++
++    let output = makeComp (2 * gateCount + 2) 1 0 (Output 1) "Y"
++    List.rev (output :: components), List.rev (conn lastGate 0 output 0 :: connections)
++
++type RoundTripFailure =
++    | ExportFailure of error: exn
++    | SyntaxFailure of source: string * message: string
++    | ParserBridgeFailure of source: string * error: exn
++    | SemanticFailure of source: string * messages: string list
++    | SheetBuildFailure of source: string * error: exn
++
++let private emptyProject =
++    { ProjectPath = ""
++      OpenFileName = ""
++      WorkingFileName = Some ""
++      LoadedComponents = [] }
++
++let private tryStage onError run =
++    try Ok (run ())
++    with error -> Error (onError error)
++
++let private buildSheet ast =
++    // Standalone circuits use no parameter overrides that need an editor model or dispatch.
++    SheetCreator.createSheet ast emptyProject Unchecked.defaultof<_> ignore
++
++let private roundTripWith export build canvas =
++    tryStage ExportFailure (fun () -> export canvas)
++    |> Result.bind (fun source ->
++        match tryStage (fun error -> ParserBridgeFailure(source, error)) (fun () -> VerilogCompiler.parseVerilog source) with
++        | Error failure -> Error failure
++        | Ok (Error message) -> Error (SyntaxFailure(source, message))
++        | Ok (Ok (ast, linesIndex)) ->
++            let check () = ErrorCheck.getSemanticErrors ast linesIndex VerilogTypes.NewVerilogFile emptyProject
++            match tryStage (fun error -> SemanticFailure(source, [ error.ToString() ])) check with
++            | Error failure -> Error failure
++            | Ok [] -> tryStage (fun error -> SheetBuildFailure(source, error)) (fun () -> build ast)
++            | Ok errors -> Error (SemanticFailure(source, errors |> List.map (fun error -> error.Message))))
++
++/// Exports and reimports a standalone canvas with no external sheet dependencies.
++let roundTrip (canvas: CanvasState) : Result<CanvasState, RoundTripFailure> =
++    roundTripWith (VerilogOutput.verilogOf Verilog.ForSynthesis Verilog.Release) buildSheet canvas
++
++let private describeFailure = function
++    | ExportFailure error -> $"Export failure:\n{error}"
++    | SyntaxFailure (source, message) -> $"Syntax failure:\n{message}\n\nExported Verilog:\n{source}"
++    | ParserBridgeFailure (source, error) -> $"Parser bridge failure:\n{error}\n\nExported Verilog:\n{source}"
++    | SemanticFailure (source, messages) ->
++        let details = String.concat "\n" messages
++        $"Semantic failure:\n{details}\n\nExported Verilog:\n{source}"
++    | SheetBuildFailure (source, error) -> $"Sheet build failure:\n{error}\n\nExported Verilog:\n{source}"
++
++let private checkBehaviour testCaseId originalCanvas =
++    let importedCanvas =
++        match roundTrip originalCanvas with
++        | Ok canvas -> canvas
++        | Error failure -> failtestf "%s\nRound-trip failure\n%s" testCaseId (describeFailure failure)
++
++    let startSimulation name canvas =
++        let sheet = makeLdc name None canvas
++        match Simulator.startCircuitSimulation 40 name canvas [ sheet ] with
++        | Ok simulation -> simulation
++        | Error error -> failtestf "%s\nSimulation setup failure (%s): %A" testCaseId name error.ErrType
++
++    let original = startSimulation "original" originalCanvas
++    let imported = startSimulation "imported" importedCanvas
++    let signature ports =
++        ports |> List.map (fun (_, ComponentLabel label, width) -> label, width) |> List.sort
++
++    let inputs = signature original.Inputs
++    Expect.equal (signature imported.Inputs) inputs $"{testCaseId}: input port signature mismatch"
++    Expect.equal (signature imported.Outputs) (signature original.Outputs) $"{testCaseId}: output port signature mismatch"
++    Expect.isTrue (inputs |> List.forall (fun (_, width) -> width = 1)) $"{testCaseId}: expected 1-bit inputs"
++
++    let evaluate vector (simulation: SimulationData) =
++        for cid, ComponentLabel label, width in simulation.Inputs do
++            let data = NumberHelpers.convertBigintToFastData width (Map.find label vector)
++            FastExtract.changeInput cid (IData data) 0 simulation.FastSim
++
++        simulation.Outputs
++        |> List.map (fun (cid, ComponentLabel label, _) ->
++            match FastExtract.extractFastSimulationOutput simulation.FastSim 0 (cid, []) (OutputPortNumber 0) with
++            | IData data -> label, data.GetBigInt
++            | IAlg _ -> failtestf "%s\nUnexpected algebraic output %s for inputs %A" testCaseId label vector)
++        |> Map.ofList
++
++    // These small circuits have only one-bit inputs, so test every vector in name order.
++    for pattern in 0 .. (1 <<< inputs.Length) - 1 do
++        let vector =
++            inputs
++            |> List.mapi (fun index (label, _) -> label, bigint ((pattern >>> index) &&& 1))
++            |> Map.ofList
++        let originalOutputs = evaluate vector original
++        let importedOutputs = evaluate vector imported
++        if originalOutputs <> importedOutputs then
++            failtestf "%s\nBehaviour Mismatch\nInput vector: %A\nOriginal outputs: %A\nImported outputs: %A"
++                testCaseId vector originalOutputs importedOutputs
++
++[<Tests>]
++let tests =
++    testList "VerilogFuzzer" [
++        test "exports a fixed two-input AND circuit" {
++            let verilog = exportFixedAnd ()
++            let header = Regex.Match(verilog, @"\bmodule\s+main\s*\(([^)]*)\)\s*;")
++            Expect.isTrue header.Success "Expected a main module with a port list"
++            let ports = header.Groups[1].Value.Split(',') |> Array.map (fun port -> port.Trim())
++            Expect.equal (Array.sort ports) [| "A"; "B"; "Y" |] "Expected only the combinational circuit ports"
++            Expect.isTrue (verilog.TrimEnd().EndsWith("endmodule")) "Expected the module to end"
++
++            Expect.isFalse (Regex.IsMatch(verilog, @"\binput\s+(?:bit\s+)?clk\s*;")) "A combinational circuit needs no clock input"
++            Expect.isMatch verilog @"\binput\s+bit\s+A\s*;" "A should be a scalar input"
++            Expect.isMatch verilog @"\binput\s+bit\s+B\s*;" "B should be a scalar input"
++            Expect.isMatch verilog @"\boutput\s+bit\s+Y\s*;" "Y should be a scalar output"
++            Expect.isMatch verilog @"\bassign\s+AND_GATE\s*=\s*(?:A\s*&\s*B|B\s*&\s*A)\s*;" "The gate should AND A and B"
++            Expect.isMatch verilog @"\bassign\s+Y\s*=\s*AND_GATE\s*;" "The AND gate should drive Y"
++        }
++
++        test "classifies export failure" {
++            let error = System.InvalidOperationException("deliberate export error")
++            let export _ = raise error
++            match roundTripWith export buildSheet (fixedAndCanvas ()) with
++            | Error (ExportFailure actual) -> Expect.equal actual error "Expected the original export exception"
++            | result -> failtestf "Expected ExportFailure, got %A" result
++        }
++
++        // As in Main.fs, keep Node-based compiler tests out of CI runs.
++        if System.String.IsNullOrEmpty(System.Environment.GetEnvironmentVariable "CI") then
++            test "imports the exported fixed AND circuit" {
++                checkBehaviour "Test ID fixed AND, Seed n/a" (fixedAndCanvas ())
++            }
++
++            test "classifies syntax failure" {
++                let source = "module main;"
++                match roundTripWith (fun _ -> source) buildSheet (fixedAndCanvas ()) with
++                | Error (SyntaxFailure (actual, message)) ->
++                    Expect.equal actual source "Expected the original source"
++                    Expect.stringContains message "Unexpected token \";\" at line 1 col 12." "Expected the Nearley diagnostic"
++                | result -> failtestf "Expected SyntaxFailure, got %A" result
++            }
++
++            test "classifies semantic failure" {
++                let source = "module main (A, Y); input bit A; output bit Y; assign Y = 1'b0; endmodule"
++                match roundTripWith (fun _ -> source) buildSheet (fixedAndCanvas ()) with
++                | Error (SemanticFailure (actual, messages)) ->
++                    Expect.equal actual source "Expected the original source"
++                    Expect.contains messages "Variable 'A' is defined as an input port but is not used"
++                        "Expected the original unused-input diagnostic"
++                | result -> failtestf "Expected SemanticFailure, got %A" result
++            }
++
++            test "classifies sheet build failure" {
++                let source = exportFixedAnd ()
++                let error = System.InvalidOperationException("deliberate sheet build error")
++                let build _ = raise error
++                match roundTripWith (fun _ -> source) build (fixedAndCanvas ()) with
++                | Error (SheetBuildFailure (actual, original)) ->
++                    Expect.equal actual source "Expected the original source"
++                    Expect.equal original error "Expected the original sheet build exception"
++                | result -> failtestf "Expected SheetBuildFailure, got %A" result
++            }
++
++            testList "generated round-trips" [
++                // Distinct gate counts keep the fixtures different even if some gate choices repeat.
++                for testId in 1 .. 10 do
++                    let seed = 5000 + testId
++                    let testCaseId = $"Test ID {testId}, Seed {seed}"
++                    test testCaseId {
++                        checkBehaviour testCaseId (generateCanvas seed testId)
++                    }
++            ]
++    ]
