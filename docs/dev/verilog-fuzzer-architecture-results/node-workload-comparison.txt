@@ -1,0 +1,4 @@
+﻿fable-node-run-1: exports=11, sameExports=true, mismatches=none, passed=0/11, vectors=0, execution_ms=133.186, wall_ms=276.925, residual_ms=143.739, exit=1
+fable-node-run-2: exports=11, sameExports=true, mismatches=none, passed=0/11, vectors=0, execution_ms=132.504, wall_ms=261.906, residual_ms=129.402, exit=1
+fable-node-run-3: exports=11, sameExports=true, mismatches=none, passed=0/11, vectors=0, execution_ms=132.606, wall_ms=278.696, residual_ms=146.090, exit=1
+COMPARE_EXIT=1

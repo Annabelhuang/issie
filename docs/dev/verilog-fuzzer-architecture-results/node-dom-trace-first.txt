@@ -1,0 +1,29 @@
+﻿ReferenceError: document is not defined
+    at get (C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\node.cjs:7:21)
+    at Object.domAPI (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93973:3)
+    at addElementStyle (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93798:21)
+    at modulesToDom (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93785:21)
+    at module.exports (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93815:25)
+    at ./src/Renderer/VerilogComponent/prism.css (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93734:120)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/DrawBlock/PopupHelpers.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:32737:99)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/UI/MenuHelpers.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:70657:87)
+C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\node.cjs:9
+      throw error;
+      ^
+System.Management.Automation.RemoteException
+ReferenceError: document is not defined
+    at get (C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\node.cjs:7:21)
+    at Object.domAPI (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93973:3)
+    at addElementStyle (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93798:21)
+    at modulesToDom (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93785:21)
+    at module.exports (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93815:25)
+    at ./src/Renderer/VerilogComponent/prism.css (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:93734:120)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/DrawBlock/PopupHelpers.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:32737:99)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/UI/MenuHelpers.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:70657:87)
+System.Management.Automation.RemoteException
+Node.js v26.13.0
+EXIT=1

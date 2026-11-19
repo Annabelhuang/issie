@@ -1,0 +1,17 @@
+﻿C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:40704
+const boot = (window.issieBridge).bootstrap;
+             ^
+System.Management.Automation.RemoteException
+ReferenceError: window is not defined
+    at ./build-fable/fuzzer-architecture/src/Renderer/Interface/Bridge.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:40704:14)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/Interface/FilesIO.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:41848:71)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at ./build-fable/fuzzer-architecture/src/Renderer/VerilogComponent/ErrorCheck.fs.js (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:76438:83)
+    at __webpack_require__ (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114557:42)
+    at C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114675:106
+    at C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114865:3
+    at Object.<anonymous> (C:\Users\Administrator\Desktop\cw\fyp\issie\build-fable\fuzzer-architecture\poc.bundle.cjs:114867:12)
+    at Module._compile (node:internal/modules/cjs/loader:1968:14)
+System.Management.Automation.RemoteException
+Node.js v26.13.0

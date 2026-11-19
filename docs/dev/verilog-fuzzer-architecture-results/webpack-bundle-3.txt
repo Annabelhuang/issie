@@ -1,0 +1,4 @@
+COMMAND: node experiments/verilog-fuzzer-architecture/bundle.cjs
+asset poc.bundle.cjs 7.97 MiB [compared for emit] (name: main)
+webpack 5.109.2 compiled successfully in 889 ms
+EXIT=0 WALL_MS=1436.718

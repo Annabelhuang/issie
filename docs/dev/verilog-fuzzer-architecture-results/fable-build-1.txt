@@ -1,0 +1,25 @@
+﻿Fable 5.13.0: F# to JavaScript compiler
+Minimum @fable-org/fable-library-js version (when installed from npm): 2.5.1
+
+Thanks to the contributor! @davidpodhola
+Stand with Ukraine! https://standwithukraine.com.ua/
+
+Unhandled exception. System.UnauthorizedAccessException: Access to the path 'C:\Users\Administrator' is denied.
+   at System.IO.Enumeration.FileSystemEnumerator`1.CreateDirectoryHandle(String path, Boolean ignoreNotFound)
+   at System.IO.Enumeration.FileSystemEnumerator`1.Init()
+   at System.IO.Enumeration.FileSystemEnumerator`1..ctor(String directory, Boolean isNormalized, EnumerationOptions options, String expression)
+   at System.IO.Enumeration.FileSystemEnumerable`1..ctor(String directory, FindTransform transform, EnumerationOptions options, Boolean isNormalized, String expression)
+   at System.IO.Enumeration.FileSystemEnumerableFactory.FileSystemInfos(String directory, String expression, EnumerationOptions options, Boolean isNormalized)
+   at System.IO.DirectoryInfo.InternalEnumerateInfos(String path, String searchPattern, SearchTarget searchTarget, EnumerationOptions enumerationOptions)
+   at System.IO.DirectoryInfo.GetFileSystemInfos(String searchPattern, EnumerationOptions enumerationOptions)
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Compiler.Util.File.getExactPath@258.Invoke(String pathName) in /home/runner/work/Fable/Fable/src/Fable.Compiler/Util.fs:line 264
+   at Fable.Cli.Entry.Runner.normalizeAbsolutePath@240.Invoke(String path) in /home/runner/work/Fable/Fable/src/Fable.Cli/Entry.fs:line 243
+   at Fable.Cli.Entry.Runner.Run(CliArgs args, Language language, String rootDir, FSharpOption`1 runProc, Verbosity verbosity, FSharpOption`1 fsprojPath, FSharpOption`1 watch, FSharpOption`1 precompile) in /home/runner/work/Fable/Fable/src/Fable.Cli/Entry.fs:line 253
+   at Fable.Cli.Entry.main@545-2.Invoke(Tuple`2 _arg2) in /home/runner/work/Fable/Fable/src/Fable.Cli/Entry.fs:line 551
+   at Fable.Cli.Entry.main(String[] argv) in /home/runner/work/Fable/Fable/src/Fable.Cli/Entry.fs:line 543
+EXIT=-532462766 WALL=3.5534084

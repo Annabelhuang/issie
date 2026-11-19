@@ -1,0 +1,18 @@
+COMMAND: node_modules/electron/dist/electron.exe experiments/verilog-fuzzer-architecture/electron.cjs
+C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\electron.cjs:16
+app.whenReady().then(async () => {
+    ^
+System.Management.Automation.RemoteException
+TypeError: Cannot read properties of undefined (reading 'whenReady')
+    at Object.<anonymous> (C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\electron.cjs:16:5)
+    at Module._compile (node:internal/modules/cjs/loader:1937:14)
+    at Object..js (node:internal/modules/cjs/loader:2070:10)
+    at Module.load (node:internal/modules/cjs/loader:1658:32)
+    at node:internal/modules/cjs/loader:1450:12
+    at Module._load (node:electron/js2c/node_init:2:18263)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:268:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:169:5)
+    at node:internal/main/run_main_module:33:47
+System.Management.Automation.RemoteException
+Node.js v24.22.0
+EXIT=1 WALL_MS=48.474

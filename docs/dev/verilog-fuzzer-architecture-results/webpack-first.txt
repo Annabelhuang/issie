@@ -1,0 +1,5 @@
+﻿CLI for webpack must be installed.
+  webpack-cli (https://github.com/webpack/webpack-cli)
+System.Management.Automation.RemoteException
+We will use "npm" to install the CLI via "npm install -D webpack-cli".
+Do you want to install 'webpack-cli' (yes/no): 

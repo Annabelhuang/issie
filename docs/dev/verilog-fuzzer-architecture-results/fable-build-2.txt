@@ -1,0 +1,25 @@
+﻿Fable 5.13.0: F# to JavaScript compiler
+Minimum @fable-org/fable-library-js version (when installed from npm): 2.5.1
+
+Thanks to the contributor! @kerams
+Stand with Ukraine! https://standwithukraine.com.ua/
+
+Parsing experiments\verilog-fuzzer-architecture\Architecture.fsproj...
+Some Nuget packages contain information about NPM dependencies that can be managed by Femto: https://github.com/Zaid-Ajaj/Femto
+Project and references (240 source files) parsed in 5060ms
+
+Started Fable compilation...
+
+Fable compilation finished in 25965ms
+
+.\experiments\verilog-fuzzer-architecture\Program.fs(12,80): (12,87) error FSHARP: The type 'Json' does not define the field, constructor or member 'parseAs'. (code 39)
+.\experiments\verilog-fuzzer-architecture\Program.fs(13,11): (13,24) error FSHARP: Lookup on object of indeterminate type based on information prior to this program point. A type annotation may be needed prior to this program point to constrain the type of the object. This may allow the lookup to be resolved. (code 72)
+.\experiments\verilog-fuzzer-architecture\Program.fs(13,26): (13,38) error FSHARP: Lookup on object of indeterminate type based on information prior to this program point. A type annotation may be needed prior to this program point to constrain the type of the object. This may allow the lookup to be resolved. (code 72)
+.\experiments\verilog-fuzzer-architecture\Program.fs(15,74): (15,81) error FSHARP: The type 'Json' does not define the field, constructor or member 'parseAs'. (code 39)
+.\experiments\verilog-fuzzer-architecture\Program.fs(16,18): (16,38) error FSHARP: Lookup on object of indeterminate type based on information prior to this program point. A type annotation may be needed prior to this program point to constrain the type of the object. This may allow the lookup to be resolved. (code 72)
+.\experiments\verilog-fuzzer-architecture\Program.fs(17,30): (17,43) error FSHARP: Lookup on object of indeterminate type based on information prior to this program point. A type annotation may be needed prior to this program point to constrain the type of the object. This may allow the lookup to be resolved. (code 72)
+.\experiments\verilog-fuzzer-architecture\Program.fs(24,17): (24,30) error FSHARP: The value, namespace, type or module 'CanvasBuilder' is not defined. Maybe you want one of the following:   canvas (code 39)
+.\experiments\verilog-fuzzer-architecture\Program.fs(72,26): (72,35) error FSHARP: The value, namespace, type or module 'Generator' is not defined. (code 39)
+.\experiments\verilog-fuzzer-architecture\Program.fs(73,101): (73,110) error FSHARP: The value, namespace, type or module 'Generator' is not defined. (code 39)
+Compilation failed
+EXIT=1 WALL=32.4150525

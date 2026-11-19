@@ -1,0 +1,15 @@
+﻿Fable 5.13.0: F# to JavaScript compiler
+Minimum @fable-org/fable-library-js version (when installed from npm): 2.5.1
+
+Thanks to the contributor! @mexx
+Stand with Ukraine! https://standwithukraine.com.ua/
+
+Parsing experiments\verilog-fuzzer-architecture\Architecture.fsproj...
+Some Nuget packages contain information about NPM dependencies that can be managed by Femto: https://github.com/Zaid-Ajaj/Femto
+Project and references (243 source files) parsed in 4765ms
+
+Started Fable compilation...
+
+Fable compilation finished in 26662ms
+
+EXIT=0 WALL=32.6639149

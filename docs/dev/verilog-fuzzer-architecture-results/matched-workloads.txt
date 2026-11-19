@@ -1,0 +1,6 @@
+﻿dotnet-poc-run-1: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=1293.734, wall_ms=1356.032, residual_ms=62.298, exit=0
+dotnet-poc-run-2: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=1284.094, wall_ms=1342.739, residual_ms=58.645, exit=0
+dotnet-poc-run-3: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=1271.82, wall_ms=1329.146, residual_ms=57.326, exit=0
+fable-electron-run-1: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=185.3, wall_ms=500.106, residual_ms=314.806, exit=0
+fable-electron-run-2: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=150.1, wall_ms=455.159, residual_ms=305.059, exit=0
+fable-electron-run-3: exports=11, sameExports=true, mismatches=none, passed=11/11, vectors=592, execution_ms=151.5, wall_ms=465.549, residual_ms=314.049, exit=0

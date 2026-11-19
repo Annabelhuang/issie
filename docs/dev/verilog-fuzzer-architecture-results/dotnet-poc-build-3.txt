@@ -1,0 +1,11 @@
+COMMAND: dotnet build experiments/verilog-fuzzer-architecture -c Release --no-restore -v quiet
+C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\Architecture.fsproj : warning NU1900: 获取包漏洞数据时出错: 无法加载源 https://api.nuget.org/v3/index.json 的服务索引。
+
+已成功生成。
+
+C:\Users\Administrator\Desktop\cw\fyp\issie\experiments\verilog-fuzzer-architecture\Architecture.fsproj : warning NU1900: 获取包漏洞数据时出错: 无法加载源 https://api.nuget.org/v3/index.json 的服务索引。
+    1 个警告
+    0 个错误
+
+已用时间 00:00:01.10
+EXIT=0 WALL_MS=1361.671

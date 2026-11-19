@@ -1,0 +1,8 @@
+COMMAND: dotnet build Tests/Issie.Tests -c Release --no-restore -v quiet
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:01.63
+EXIT=0 WALL_MS=1890.236

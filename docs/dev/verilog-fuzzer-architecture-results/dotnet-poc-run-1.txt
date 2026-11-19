@@ -1,0 +1,25 @@
+COMMAND: dotnet experiments/verilog-fuzzer-architecture/bin/Release/net10.0/Architecture.dll
+VERILOG fixed-and \nmodule main (\n	A,\n	B,\n	Y);\n\ninput bit A;\ninput bit B;\noutput bit Y;\nwire AND_GATE;\n\nassign AND_GATE = A & B;\nassign Y = AND_GATE;\n\n\n\nendmodule\n
+PASSED fixed-and vectors=4
+VERILOG 1/5001 \nmodule main (\n	A,\n	I1,\n	Y);\n\ninput bit A;\ninput bit I1;\noutput bit Y;\nwire G1;\n\nassign G1 = A | I1;\nassign Y = G1;\n\n\n\nendmodule\n
+PASSED 1/5001 vectors=4
+VERILOG 2/5002 \nmodule main (\n	A,\n	I2,\n	Y);\n\ninput bit A;\ninput bit I2;\noutput bit Y;\nwire G1;\nwire G2;\n\nassign G1 = ~ A;\nassign G2 = G1 | I2;\nassign Y = G2;\n\n\n\nendmodule\n
+PASSED 2/5002 vectors=4
+VERILOG 3/5003 \nmodule main (\n	A,\n	I1,\n	Y);\n\ninput bit A;\ninput bit I1;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\n\nassign G1 = A | I1;\nassign G2 = ~ G1;\nassign G3 = ~ G2;\nassign Y = G3;\n\n\n\nendmodule\n
+PASSED 3/5003 vectors=4
+VERILOG 4/5004 \nmodule main (\n	A,\n	I2,\n	I3,\n	I4,\n	Y);\n\ninput bit A;\ninput bit I2;\ninput bit I3;\ninput bit I4;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\n\nassign G1 = ~ A;\nassign G2 = G1 & I2;\nassign G3 = G2 ^ I3;\nassign G4 = G3 ^ I4;\nassign Y = G4;\n\n\n\nendmodule\n
+PASSED 4/5004 vectors=16
+VERILOG 5/5005 \nmodule main (\n	A,\n	I1,\n	I2,\n	I3,\n	Y);\n\ninput bit A;\ninput bit I1;\ninput bit I2;\ninput bit I3;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\n\nassign G1 = A | I1;\nassign G2 = G1 | I2;\nassign G3 = G2 & I3;\nassign G4 = ~ G3;\nassign G5 = ~ G4;\nassign Y = G5;\n\n\n\nendmodule\n
+PASSED 5/5005 vectors=16
+VERILOG 6/5006 \nmodule main (\n	A,\n	I2,\n	I4,\n	I5,\n	I6,\n	Y);\n\ninput bit A;\ninput bit I2;\ninput bit I4;\ninput bit I5;\ninput bit I6;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\nwire G6;\n\nassign G1 = ~ A;\nassign G2 = G1 ^ I2;\nassign G3 = ~ G2;\nassign G4 = G3 & I4;\nassign G5 = G4 | I5;\nassign G6 = G5 | I6;\nassign Y = G6;\n\n\n\nendmodule\n
+PASSED 6/5006 vectors=32
+VERILOG 7/5007 \nmodule main (\n	A,\n	I1,\n	I3,\n	I4,\n	I6,\n	I7,\n	Y);\n\ninput bit A;\ninput bit I1;\ninput bit I3;\ninput bit I4;\ninput bit I6;\ninput bit I7;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\nwire G6;\nwire G7;\n\nassign G1 = A ^ I1;\nassign G2 = ~ G1;\nassign G3 = G2 ^ I3;\nassign G4 = G3 | I4;\nassign G5 = ~ G4;\nassign G6 = G5 & I6;\nassign G7 = G6 | I7;\nassign Y = G7;\n\n\n\nendmodule\n
+PASSED 7/5007 vectors=64
+VERILOG 8/5008 \nmodule main (\n	A,\n	I1,\n	I2,\n	I3,\n	I4,\n	I5,\n	I6,\n	Y);\n\ninput bit A;\ninput bit I1;\ninput bit I2;\ninput bit I3;\ninput bit I4;\ninput bit I5;\ninput bit I6;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\nwire G6;\nwire G7;\nwire G8;\n\nassign G1 = A & I1;\nassign G2 = G1 | I2;\nassign G3 = G2 | I3;\nassign G4 = G3 | I4;\nassign G5 = G4 & I5;\nassign G6 = G5 & I6;\nassign G7 = ~ G6;\nassign G8 = ~ G7;\nassign Y = G8;\n\n\n\nendmodule\n
+PASSED 8/5008 vectors=128
+VERILOG 9/5009 \nmodule main (\n	A,\n	I1,\n	I2,\n	I4,\n	I5,\n	I7,\n	I8,\n	I9,\n	Y);\n\ninput bit A;\ninput bit I1;\ninput bit I2;\ninput bit I4;\ninput bit I5;\ninput bit I7;\ninput bit I8;\ninput bit I9;\noutput bit Y;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\nwire G6;\nwire G7;\nwire G8;\nwire G9;\n\nassign G1 = A ^ I1;\nassign G2 = G1 ^ I2;\nassign G3 = ~ G2;\nassign G4 = G3 ^ I4;\nassign G5 = G4 ^ I5;\nassign G6 = ~ G5;\nassign G7 = G6 & I7;\nassign G8 = G7 | I8;\nassign G9 = G8 ^ I9;\nassign Y = G9;\n\n\n\nendmodule\n
+PASSED 9/5009 vectors=256
+VERILOG 10/5010 \nmodule main (\n	A,\n	I1,\n	I3,\n	I5,\n	I7,\n	I10,\n	Y);\n\ninput bit A;\ninput bit I10;\ninput bit I1;\ninput bit I3;\ninput bit I5;\ninput bit I7;\noutput bit Y;\nwire G10;\nwire G1;\nwire G2;\nwire G3;\nwire G4;\nwire G5;\nwire G6;\nwire G7;\nwire G8;\nwire G9;\n\nassign G1 = A & I1;\nassign G2 = ~ G1;\nassign G3 = G2 ^ I3;\nassign G4 = ~ G3;\nassign G5 = G4 & I5;\nassign G6 = ~ G5;\nassign G7 = G6 ^ I7;\nassign G8 = ~ G7;\nassign G9 = ~ G8;\nassign G10 = G9 ^ I10;\nassign Y = G10;\n\n\n\nendmodule\n
+PASSED 10/5010 vectors=64
+RESULT passed=11 total=11 vectors=592 execution_ms=1293.734
+EXIT=0 WALL_MS=1356.032

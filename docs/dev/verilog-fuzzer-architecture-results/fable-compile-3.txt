@@ -1,0 +1,13 @@
+COMMAND: dotnet fable experiments/verilog-fuzzer-architecture -o build-fable/fuzzer-architecture -e .fs.js --noRestore
+Fable 5.13.0: F# to JavaScript compiler
+Minimum @fable-org/fable-library-js version (when installed from npm): 2.5.1
+
+Thanks to the contributor! @MNie
+Stand with Ukraine! https://standwithukraine.com.ua/
+
+Parsing experiments\verilog-fuzzer-architecture\Architecture.fsproj...
+Retrieving project options from cache, in case of issues run `dotnet fable clean` or try `--noCache` option.
+Project and references (243 source files) parsed in 107ms
+
+Skipped compilation because all generated files are up-to-date!
+EXIT=0 WALL_MS=546.810
