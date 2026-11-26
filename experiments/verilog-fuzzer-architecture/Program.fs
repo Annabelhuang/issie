@@ -174,6 +174,7 @@ let private runCase injection bitWidth testCase =
         match testCase.Mode with
         | "fixed-dff-chain" -> Some SequentialCases.chain
         | "fixed-comb-dff" -> Some SequentialCases.combDff
+        | "seeded-sequential" -> testCase.Seed |> Option.map SequentialCases.generate
         | _ -> None
     let sequentialSamples = ResizeArray<SequentialCases.Sample>()
     let mutable sequentialWiring: obj = null
@@ -196,7 +197,8 @@ let private runCase injection bitWidth testCase =
             let canvas =
                 match testCase.Mode, testCase.Seed with
                 | "fixed-dff-chain", _
-                | "fixed-comb-dff", _ -> SequentialCases.canvas (Option.get sequentialDesign)
+                | "fixed-comb-dff", _
+                | "seeded-sequential", Some _ -> SequentialCases.canvas (Option.get sequentialDesign)
                 | "fixed-dff", _ -> fixedDffCanvas ()
                 | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
                 | "seeded-multibit", Some seed ->
@@ -421,7 +423,16 @@ let private runCase injection bitWidth testCase =
     let result =
         {| id = testCase.Id
            seed = seed
-           gateCount = testCase.GateCount
+           gateCount = sequentialDesign |> Option.map SequentialCases.gateCount |> Option.defaultValue testCase.GateCount
+           registerCount = sequentialDesign |> Option.map (fun design -> design.Registers.Length) |> Option.defaultValue (if isDff then 1 else 0)
+           registerDependency = not (isNull sequentialWiring) && (sequentialDesign |> Option.exists SequentialCases.hasRegisterDependency)
+           sequentialStimuli =
+               sequentialDesign |> Option.map (fun design ->
+                   design.Stimuli |> List.map (fun values ->
+                       List.zip design.Inputs values |> List.map (fun (port, value) -> {| port = port; value = value |}) |> List.toArray)
+                   |> List.toArray) |> Option.defaultValue [||]
+           sequentialOutputChanged =
+               passed && (sequentialSamples |> Seq.exists (fun sample -> sample.outputs |> Array.exists (fun output -> output.original <> 0)))
            bitWidth = bitWidth
            gatePlan = MultiBitCases.describe gatePlan
            passed = passed

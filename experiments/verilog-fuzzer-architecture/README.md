@@ -55,3 +55,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedDff
 ```
 
 The DFF case imports its round-trip export directly and records eight samples across four clock edges, starting with Q at tick 0. Its export uses default-zero two-state storage and an `always_ff` block. The legacy synthesis and simulation export entry points retain their syntax.
+
+
+## Sequential cases
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedDffChain
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -FixedCombDff
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Sequential -FirstSeed 5000 -LastSeed 5049
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Sequential -Seed 5000
+```
+
+The sequential modes use the production round-trip exporter. The runner checks the original and imported driver graphs and records input stimuli, register dependencies, and before/after-edge samples, including tick zero. The reference evaluates all next-state expressions against the same old state before advancing. Random cases use six seeded input patterns. The summary counts timing samples separately from combinational vectors.

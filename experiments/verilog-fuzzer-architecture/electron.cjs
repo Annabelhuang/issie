@@ -34,6 +34,9 @@ function readOptions() {
   if (mode === 'seeded-multibit' && (![2, 3].includes(bitWidth) || gateCount !== 3)) {
     throw new Error('MultiBit requires a width of 2 or 3 and exactly 3 gates');
   }
+  if (mode === 'seeded-sequential' && isInt32(firstSeed) && isInt32(lastSeed) && firstSeed <= lastSeed) {
+    return { mode, firstSeed, lastSeed, gateCount: 0, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
+  }
   if (!['seeded', 'seeded-fan-out', 'seeded-reconvergent', 'seeded-multibit'].includes(mode) || !isInt32(firstSeed) || !isInt32(lastSeed) || firstSeed > lastSeed ||
       !Number.isInteger(gateCount) || gateCount < 1 || gateCount > 10) {
     throw new Error('Use an inclusive Int32 seed interval and a gate count from 1 to 10');
@@ -64,6 +67,9 @@ function run(config) {
   let casesWithFanOut = 0;
   let casesWithReconvergence = 0;
   let constantOutputCases = 0;
+  let timingSamples = 0;
+  let casesWithRegisterDependency = 0;
+  let casesWithSequentialOutputChange = 0;
   let finished = false;
 
   function finish(runtimeError = null, executionMs = null) {
@@ -72,7 +78,8 @@ function run(config) {
     clearTimeout(timeout);
     const summary = {
       config, includesFixedAnd, total, completed: passed + failed, passed, failed, vectors, casesWithFanOut,
-      casesWithReconvergence, constantOutputCases, executionMs, wallMs: performance.now() - launch,
+      casesWithReconvergence, constantOutputCases, timingSamples, casesWithRegisterDependency, casesWithSequentialOutputChange,
+      executionMs, wallMs: performance.now() - launch,
       status: runtimeError ? 'runtime-error' : failed ? 'failed' : 'passed', runtimeError,
     };
     let code = runtimeError || failed ? 1 : 0;
@@ -118,6 +125,9 @@ function run(config) {
           if (result.fanOut.length > 0) casesWithFanOut++;
           if (result.reconvergence !== null) casesWithReconvergence++;
           if (result.outputVaries === false) constantOutputCases++;
+          timingSamples += result.timingSamples.length;
+          if (result.registerDependency) casesWithRegisterDependency++;
+          if (result.sequentialOutputChanged) casesWithSequentialOutputChange++;
           return;
         }
         console.log(message);

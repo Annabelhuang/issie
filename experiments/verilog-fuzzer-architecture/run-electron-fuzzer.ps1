@@ -21,12 +21,19 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'FixedMultiBitAnd')]
     [switch] $FixedMultiBitAnd,
 
+    [Parameter(Mandatory, ParameterSetName = 'SequentialSingle')]
+    [Parameter(Mandatory, ParameterSetName = 'SequentialRange')]
+    [switch] $Sequential,
+
+    [Parameter(Mandatory, ParameterSetName = 'SequentialSingle')]
     [Parameter(Mandatory, ParameterSetName = 'Single')]
     [int] $Seed,
 
+    [Parameter(Mandatory, ParameterSetName = 'SequentialRange')]
     [Parameter(Mandatory, ParameterSetName = 'Range')]
     [int] $FirstSeed,
 
+    [Parameter(Mandatory, ParameterSetName = 'SequentialRange')]
     [Parameter(Mandatory, ParameterSetName = 'Range')]
     [int] $LastSeed,
 
@@ -87,13 +94,15 @@ if ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedMultiBitAnd') {
     $config.mode = 'fixed-multibit-and'
 } elseif ($PSCmdlet.ParameterSetName -ne 'Baseline') {
-    if ($PSCmdlet.ParameterSetName -eq 'Single') { $FirstSeed = $LastSeed = $Seed }
+    if ($PSCmdlet.ParameterSetName -in 'Single', 'SequentialSingle') { $FirstSeed = $LastSeed = $Seed }
     if ($FirstSeed -gt $LastSeed) { throw 'FirstSeed must be less than or equal to LastSeed' }
     $config += @{ firstSeed = $FirstSeed; lastSeed = $LastSeed; gateCount = $GateCount }
     if (($FanOut -and $Reconvergent) -or ($MultiBit -and ($FanOut -or $Reconvergent))) {
         throw 'Choose at most one of -FanOut, -Reconvergent and -MultiBit.'
     }
-    if ($MultiBit) {
+    if ($Sequential) {
+        $config.mode = 'seeded-sequential'
+    } elseif ($MultiBit) {
         if ($BitWidth -notin 2, 3 -or $GateCount -ne 3) {
             throw '-MultiBit requires -BitWidth 2 or 3 and -GateCount 3.'
         }

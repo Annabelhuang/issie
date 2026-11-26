@@ -5,7 +5,7 @@ open SimGraphTypes
 open SimTypes
 open CanvasBuilder
 
-type Operation = Xor
+type Operation = And | Or | Xor
 
 type Signal =
     | Input of string
@@ -27,6 +27,38 @@ let combDff =
       Registers = ["Q", Binary(Xor, Input "A", Input "B")]
       Stimuli = [[0; 1]; [1; 1]; [1; 0]] }
 
+let generate seed =
+    let random = System.Random seed
+    let operations = [| And; Or; Xor |]
+    let operation () = operations[random.Next operations.Length]
+    let first = "Q1", Binary(operation (), Input "A", Input "B")
+    let registers =
+        if random.Next(2) = 0 then [first]
+        else
+            let previous = State "Q1"
+            let rhs =
+                match random.Next(3) with
+                | 0 -> previous
+                | 1 -> Binary(operation (), previous, Input "A")
+                | _ -> Binary(operation (), previous, Input "B")
+            [first; "Q2", rhs]
+    { Inputs = ["A"; "B"]
+      Registers = registers
+      Stimuli = [for _ in 1 .. 6 -> [random.Next(2); random.Next(2)]] }
+
+let gateCount design =
+    let rec count = function
+        | Binary (_, a, b) -> 1 + count a + count b
+        | _ -> 0
+    design.Registers.Length + (design.Registers |> List.sumBy (snd >> count))
+
+let hasRegisterDependency design =
+    let rec depends = function
+        | State _ -> true
+        | Binary (_, a, b) -> depends a || depends b
+        | Input _ -> false
+    design.Registers |> List.exists (snd >> depends)
+
 let canvas design : CanvasState =
     let mutable id = 0
     let part inputs outputs kind label =
@@ -43,7 +75,11 @@ let canvas design : CanvasState =
         | Binary (op, left, right) ->
             let leftSource, leftGates, leftWires = buildSignal left
             let rightSource, rightGates, rightWires = buildSignal right
-            let gateType = match op with Xor -> GateN(GateComponentType.Xor, 2)
+            let gateType =
+                match op with
+                | And -> GateN(GateComponentType.And, 2)
+                | Or -> GateN(GateComponentType.Or, 2)
+                | Xor -> GateN(GateComponentType.Xor, 2)
             let gate = part 2 1 gateType $"LOGIC_{id + 1}"
             gate, gate :: (leftGates @ rightGates), leftWires @ rightWires @ [conn leftSource 0 gate 0; conn rightSource 0 gate 1]
     let extras =
@@ -65,7 +101,9 @@ let rec private canonical = function
 let rec private describe = function
     | Input name -> name
     | State name -> "old " + name
-    | Binary (Xor, a, b) -> $"({describe a} ^ {describe b})"
+    | Binary (op, a, b) ->
+        let symbol = match op with And -> "&" | Or -> "|" | Xor -> "^"
+        $"({describe a} {symbol} {describe b})"
 
 // FastSim's driver graph is derived from the constructed sheet, resolving named wires.
 let inspect design (sim: SimulationData) =
@@ -95,6 +133,10 @@ let inspect design (sim: SimulationData) =
         match fc.FType with
         | DFF | Register 1 -> State names[fc.fId]
         | Input1 _ -> Input inputNames[fc.fId]
+        | GateN (GateComponentType.And, 2) | NbitsAnd 1 ->
+            Binary(And, signal (driver fc 0), signal (driver fc 1))
+        | GateN (GateComponentType.Or, 2) | NbitsOr 1 ->
+            Binary(Or, signal (driver fc 0), signal (driver fc 1))
         | GateN (GateComponentType.Xor, 2) | NbitsXor (1, None) ->
             Binary(Xor, signal (driver fc 0), signal (driver fc 1))
         | kind -> failwithf "Unsupported data driver %A on %s" kind fc.FullName
@@ -148,6 +190,8 @@ let checkTiming design (original: SimulationData) (imported: SimulationData) rec
         let rec evaluate = function
             | Input name -> inputs[name]
             | State name -> states[name]
+            | Binary (And, a, b) -> evaluate a &&& evaluate b
+            | Binary (Or, a, b) -> evaluate a ||| evaluate b
             | Binary (Xor, a, b) -> evaluate a ^^^ evaluate b
         let cycle = tick + 1
         simulations |> List.iter (drive tick inputs)
