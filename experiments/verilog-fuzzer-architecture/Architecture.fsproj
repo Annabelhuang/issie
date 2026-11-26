@@ -8,6 +8,8 @@
     <Compile Include="generated/CanvasBuilder.fs" />
     <Compile Include="generated/Generator.fs" />
     <Compile Include="generated/DotNetParser.fs" />
+    <Compile Include="FanOutCases.fs" />
+    <Compile Include="MultiBitCases.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 </Project>

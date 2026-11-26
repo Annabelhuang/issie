@@ -1,0 +1,134 @@
+[CmdletBinding(DefaultParameterSetName = 'Baseline')]
+param(
+    [Parameter(ParameterSetName = 'Baseline')]
+    [switch] $Baseline,
+
+    [Parameter(Mandatory, ParameterSetName = 'FixedFanOut')]
+    [switch] $FixedFanOut,
+
+    [Parameter(Mandatory, ParameterSetName = 'FixedReconvergent')]
+    [switch] $FixedReconvergent,
+
+    [Parameter(Mandatory, ParameterSetName = 'FixedMultiBitAnd')]
+    [switch] $FixedMultiBitAnd,
+
+    [Parameter(Mandatory, ParameterSetName = 'Single')]
+    [int] $Seed,
+
+    [Parameter(Mandatory, ParameterSetName = 'Range')]
+    [int] $FirstSeed,
+
+    [Parameter(Mandatory, ParameterSetName = 'Range')]
+    [int] $LastSeed,
+
+    [Parameter(Mandatory, ParameterSetName = 'Single')]
+    [Parameter(Mandatory, ParameterSetName = 'Range')]
+    [ValidateRange(1, 10)]
+    [int] $GateCount,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [Parameter(ParameterSetName = 'Range')]
+    [switch] $FanOut,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [Parameter(ParameterSetName = 'Range')]
+    [switch] $Reconvergent,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [Parameter(ParameterSetName = 'Range')]
+    [switch] $MultiBit,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [Parameter(ParameterSetName = 'Range')]
+    [ValidateSet(2, 3)]
+    [int] $BitWidth,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [switch] $InjectOutputMismatch,
+
+    [Parameter(ParameterSetName = 'Single')]
+    [switch] $InjectParseError,
+
+    [ValidateRange(1, 2147483647)]
+    [int] $TimeoutMs = 30000,
+
+    [switch] $SkipBuild
+)
+
+$ErrorActionPreference = 'Stop'
+$experiment = 'experiments/verilog-fuzzer-architecture'
+$bundleDir = 'build-fable/fuzzer-architecture'
+
+function Invoke-BuildStep($Tool, $ToolArguments) {
+    & $Tool @ToolArguments
+    if ($LASTEXITCODE -ne 0) { throw "$Tool failed with exit code $LASTEXITCODE" }
+}
+
+$config = @{ mode = 'baseline'; timeoutMs = $TimeoutMs }
+if ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
+    $config.mode = 'fixed-fan-out'
+} elseif ($PSCmdlet.ParameterSetName -eq 'FixedReconvergent') {
+    $config.mode = 'fixed-reconvergent'
+} elseif ($PSCmdlet.ParameterSetName -eq 'FixedMultiBitAnd') {
+    $config.mode = 'fixed-multibit-and'
+} elseif ($PSCmdlet.ParameterSetName -ne 'Baseline') {
+    if ($PSCmdlet.ParameterSetName -eq 'Single') { $FirstSeed = $LastSeed = $Seed }
+    if ($FirstSeed -gt $LastSeed) { throw 'FirstSeed must be less than or equal to LastSeed' }
+    $config += @{ firstSeed = $FirstSeed; lastSeed = $LastSeed; gateCount = $GateCount }
+    if (($FanOut -and $Reconvergent) -or ($MultiBit -and ($FanOut -or $Reconvergent))) {
+        throw 'Choose at most one of -FanOut, -Reconvergent and -MultiBit.'
+    }
+    if ($MultiBit) {
+        if ($BitWidth -notin 2, 3 -or $GateCount -ne 3) {
+            throw '-MultiBit requires -BitWidth 2 or 3 and -GateCount 3.'
+        }
+        $config.mode = 'seeded-multibit'
+        $config.bitWidth = $BitWidth
+    } elseif ($PSBoundParameters.ContainsKey('BitWidth')) {
+        throw '-BitWidth requires -MultiBit.'
+    } elseif ($Reconvergent) {
+        if ($GateCount -lt 4) { throw 'Reconvergence requires at least 4 gates: one fork, two branches and one join.' }
+        $config.mode = 'seeded-reconvergent'
+    } elseif ($FanOut) {
+        if ($GateCount -lt 3) { throw 'Fan-out requires at least 3 gates: one source and two downstream gates.' }
+        $config.mode = 'seeded-fan-out'
+    } else {
+        $config.mode = 'seeded'
+    }
+}
+
+if ($InjectOutputMismatch -and $InjectParseError) {
+    throw 'Choose either -InjectOutputMismatch or -InjectParseError.'
+}
+if ($InjectOutputMismatch -or $InjectParseError) {
+    if (-not $Reconvergent -or $Seed -ne 5006 -or $GateCount -ne 6) {
+        throw 'Fault injection requires -Reconvergent -Seed 5006 -GateCount 6.'
+    }
+    $config.injectOutputMismatch = [bool] $InjectOutputMismatch
+    $config.injectParseError = [bool] $InjectParseError
+}
+
+$previousNodeMode = $env:ELECTRON_RUN_AS_NODE
+$previousConfig = $env:ISSIE_FUZZER_CONFIG
+Push-Location (Join-Path $PSScriptRoot '../..')
+try {
+    if (-not $SkipBuild) {
+        Invoke-BuildStep node @("$experiment/prepare.cjs")
+        New-Item -ItemType Directory -Force $bundleDir | Out-Null
+        Invoke-BuildStep dotnet @('restore', $experiment)
+        Invoke-BuildStep dotnet @('fable', $experiment, '-o', $bundleDir, '-e', '.fs.js', '--noRestore', '--noCache')
+        Invoke-BuildStep node @("$experiment/bundle.cjs")
+    }
+    if (-not (Test-Path "$bundleDir/poc.bundle.cjs" -PathType Leaf)) {
+        throw 'Electron bundle missing. Run without -SkipBuild first.'
+    }
+
+    Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
+    $env:ISSIE_FUZZER_CONFIG = $config | ConvertTo-Json -Compress
+    & node node_modules/electron/cli.js "$experiment/electron.cjs"
+    exit $LASTEXITCODE
+} finally {
+    $env:ELECTRON_RUN_AS_NODE = $previousNodeMode
+    $env:ISSIE_FUZZER_CONFIG = $previousConfig
+    Pop-Location
+}

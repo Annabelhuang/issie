@@ -55,42 +55,328 @@ let private evaluate (sim: SimulationData) vector =
         | IAlg _ -> failwithf "Algebraic output %s" label)
     |> Map.ofList
 
-// Exported text captures gate choices, wiring and port names. Emit it on a single line for diffing.
-let private runCase caseId canvas =
-    let original = start "original" canvas
-    let source = Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
-    printfn "VERILOG %s %s" caseId (source.Replace("\r", "").Replace("\n", "\\n"))
-    let ast, lines =
-        match parse source with
-        | Ok parsed -> parsed
-        | Error error -> failwithf "Parse: %s" error
-    match ErrorCheck.getSemanticErrors ast lines VerilogTypes.NewVerilogFile project with
-    | [] -> ()
-    | errors -> failwithf "Semantic: %A" (errors |> List.map (fun error -> error.Message))
-    // These standalone cases have no custom instances or parameter override editor actions.
-    let imported = SheetCreator.createSheet ast project Unchecked.defaultof<_> ignore |> start "imported"
-    let inputs = signature original.Inputs
-    if signature imported.Inputs <> inputs || signature imported.Outputs <> signature original.Outputs then
-        failwith "Port signature mismatch"
-    let vectorCount = 1 <<< inputs.Length
-    for pattern in 0 .. vectorCount - 1 do
-        let vector =
-            inputs |> List.mapi (fun index (label, _) -> label, bigint ((pattern >>> index) &&& 1)) |> Map.ofList
-        let before, after = evaluate original vector, evaluate imported vector
-        if before <> after then failwithf "Behaviour mismatch: %A -> %A / %A" vector before after
-    printfn "PASSED %s vectors=%d" caseId vectorCount
-    vectorCount
+type private RunConfig =
+    { mode: string
+      firstSeed: int
+      lastSeed: int
+      gateCount: int
+      bitWidth: int
+      injectOutputMismatch: bool
+      injectParseError: bool }
+
+#if FABLE_COMPILER
+[<Emit("typeof window.location === 'undefined' ? null : new URLSearchParams(window.location.search).get('fuzzer')")>]
+let private readRendererConfig () : string = jsNative
+
+[<Emit("JSON.stringify($0)")>]
+let private stringify (_: obj) : string = jsNative
+#endif
+
+let private config () =
+    let baseline =
+        { mode = "baseline"; firstSeed = 0; lastSeed = 0; gateCount = 0; bitWidth = 1
+          injectOutputMismatch = false; injectParseError = false }
+#if FABLE_COMPILER
+    match readRendererConfig () with
+    | null -> baseline
+    | raw -> Json.parseAs<RunConfig> raw
+#else
+    baseline
+#endif
+
+type private Case =
+    { Id: string
+      Seed: int option
+      GateCount: int
+      Mode: string }
+
+let private namedValues values =
+    values |> Map.toArray |> Array.map (fun (port, value) -> {| port = port; value = string value |})
+
+let private fixedMultiBitAndCanvas () : CanvasState =
+    let a = CanvasBuilder.makeComp 1 0 1 (Input1(2, None)) "A"
+    let b = CanvasBuilder.makeComp 2 0 1 (Input1(2, None)) "B"
+    let gate = CanvasBuilder.makeComp 3 2 1 (NbitsAnd 2) "AND_GATE"
+    let y = CanvasBuilder.makeComp 4 1 0 (Output 2) "Y"
+    [ a; b; gate; y ],
+    [ CanvasBuilder.conn a 0 gate 0; CanvasBuilder.conn b 0 gate 1; CanvasBuilder.conn gate 0 y 0 ]
+
+let private replaceG6Assignment replacement (source: string) =
+    let expected = "assign G6 = G4 ^ G5;"
+    let lines = source.Split('\n')
+    let matches = lines |> Array.indexed |> Array.filter (fun (_, line) -> line.Trim() = expected)
+    match matches with
+    | [| index, line |] ->
+        lines[index] <- line.Replace(expected, replacement)
+        String.concat "\n" lines
+    | _ -> failwithf "Expected exactly one '%s' assignment, found %d" expected matches.Length
+
+let private runCase injection bitWidth testCase =
+    let mutable stage = "generation"
+    let mutable source = null
+    let mutable variantSource = null
+    let mutable vectors = 0
+    let mutable mismatch: obj = null
+    let mutable fanOut = [||]
+    let mutable referenceChecks = 0
+    let mutable sensitiveOutputs = Set.empty
+    let mutable reconvergence: obj = null
+    let mutable outputVaries: obj = null
+    let isMultiBitAnd = testCase.Mode = "fixed-multibit-and"
+    let isSeededMultiBit = testCase.Mode = "seeded-multibit"
+    let isMultiBit = isMultiBitAnd || isSeededMultiBit
+    let mutable gatePlan = []
+    let mutable exportedDeclarations = [||]
+    let mutable portWidths: obj = null
+    let mutable spotChecks = []
+    let isSeededReconvergent = testCase.Mode = "seeded-reconvergent"
+    let isReconvergent = testCase.Mode = "fixed-reconvergent"
+    let requiresFanOut = testCase.Mode = "fixed-fan-out" || testCase.Mode = "seeded-fan-out"
+
+    let failure =
+        try
+            let canvas =
+                match testCase.Mode, testCase.Seed with
+                | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
+                | "seeded-multibit", Some seed ->
+                    gatePlan <- MultiBitCases.generate seed
+                    MultiBitCases.canvas bitWidth gatePlan
+                | "fixed-reconvergent", _ -> FanOutCases.fixedReconvergentCanvas ()
+                | "fixed-fan-out", _ -> FanOutCases.fixedCanvas ()
+                | "seeded-reconvergent", Some seed -> FanOutCases.generateReconvergentCanvas seed testCase.GateCount
+                | "seeded-fan-out", Some seed -> FanOutCases.generateCanvas seed testCase.GateCount
+                | _, None -> Generator.fixedAndCanvas ()
+                | _, Some seed -> Generator.generateCanvas seed testCase.GateCount
+
+            stage <- "fan-out-wiring"
+            fanOut <- FanOutCases.inspect canvas
+            if testCase.Mode = "fixed-fan-out" || isReconvergent then
+                let targets = if isReconvergent then [| "P", 0; "Q", 0 |] else [| "OR_GATE", 0; "XOR_GATE", 0 |]
+                match fanOut with
+                | [| branch |] when branch.gate = "T" && branch.port = 0
+                                    && (branch.targets |> Array.map (fun target -> target.gate, target.port))
+                                       = targets -> ()
+                | _ -> failwithf "Expected T output 0 to drive %A" targets
+            if isReconvergent then
+                stage <- "reconvergence-wiring"
+                reconvergence <- box (FanOutCases.checkReconvergence canvas)
+            if isSeededReconvergent then
+                stage <- "reconvergence-wiring"
+                match FanOutCases.inspectReconvergence canvas with
+                | Some topology -> reconvergence <- box topology
+                | None -> failwith "Expected two different downstream gates to feed distinct inputs of an observable join"
+            if requiresFanOut then
+                let hasSeparateOutputs =
+                    fanOut |> Array.exists (fun branch ->
+                        let outputs = branch.targets |> Array.map (fun target -> target.outputs) |> Array.sort
+                        outputs = [| [| "Y1" |]; [| "Y2" |] |])
+                if not hasSeparateOutputs then
+                    failwith "Expected the same gate output to drive two downstream gates leading to separate outputs"
+
+            stage <- "original-simulation"
+            let original = start "original" canvas
+            stage <- "export"
+            source <- Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
+            let escaped = source.Replace("\r", "").Replace("\n", "\\n")
+            printfn "VERILOG %s %s" testCase.Id escaped
+
+            if isMultiBit then
+                stage <- "export-port-declarations"
+                exportedDeclarations <-
+                    source.Split('\n')
+                    |> Array.map (fun line -> line.Trim())
+                    |> Array.filter (fun line -> line.StartsWith("input ") || line.StartsWith("output "))
+                let slice = $"[{bitWidth - 1}:0]"
+                let expected = [| $"input bit {slice} A;"; $"input bit {slice} B;"; $"output bit {slice} Y;" |]
+                if Array.sort exportedDeclarations <> expected then
+                    failwithf "Unexpected Verilog port declarations: %A" exportedDeclarations
+
+            let importSource =
+                match injection with
+                | Some (_, replacement) ->
+                    stage <- "fault-injection"
+                    variantSource <- replaceG6Assignment replacement source
+                    variantSource
+                | None -> source
+
+            stage <- "parse"
+            let ast, lines =
+                match parse importSource with
+                | Ok parsed -> parsed
+                | Error error -> failwith error
+
+            stage <- "semantic-check"
+            match ErrorCheck.getSemanticErrors ast lines VerilogTypes.NewVerilogFile project with
+            | [] -> ()
+            | errors -> failwithf "%A" (errors |> List.map (fun error -> error.Message))
+
+            stage <- "sheet-build"
+            // Standalone cases do not perform editor actions for custom instances or parameter overrides.
+            let importedCanvas = SheetCreator.createSheet ast project Unchecked.defaultof<_> ignore
+            stage <- "imported-simulation"
+            let imported = start "imported" importedCanvas
+
+            stage <- "port-signature"
+            let inputs = signature original.Inputs
+            let outputs = signature original.Outputs
+            let importedInputs, importedOutputs = signature imported.Inputs, signature imported.Outputs
+            if isMultiBit then
+                let describe ports =
+                    ports |> List.map (fun (port, width) -> {| port = port; width = width |}) |> List.toArray
+                portWidths <- box {| originalInputs = describe inputs; originalOutputs = describe outputs
+                                     importedInputs = describe importedInputs; importedOutputs = describe importedOutputs |}
+                if inputs <> [ "A", bitWidth; "B", bitWidth ] || outputs <> [ "Y", bitWidth ] then
+                    failwithf "Expected %d-bit ports A, B and Y" bitWidth
+            elif inputs |> List.exists (fun (_, width) -> width <> 1) then
+                failwith "Expected one-bit inputs"
+            if importedInputs <> inputs || importedOutputs <> outputs then
+                failwithf "Port signature mismatch: original %A / %A; imported %A / %A" inputs outputs importedInputs importedOutputs
+
+            if isReconvergent &&
+                (inputs <> [ "A", 1; "B", 1; "C", 1; "D", 1 ] || signature original.Outputs <> [ "Y", 1 ]) then
+                failwith "Expected one-bit inputs A, B, C, D and one-bit output Y"
+
+            stage <- "vector-comparison"
+            let inputOrder = if isReconvergent || isMultiBit then List.rev inputs else inputs
+            let layout, inputBits =
+                inputOrder |> List.mapFold (fun offset (label, width) -> (label, offset, width), offset + width) 0
+            let vectorCount = 1 <<< inputBits
+            // Sorted inputs put A at bit 0, so consecutive even/odd vectors differ only in A.
+            if requiresFanOut && fst (List.head inputs) <> "A" then
+                failwith "Expected A as the first input"
+            let mutable aLow = Map.empty
+            let mutable seenOutput = Set.empty
+            for pattern in 0 .. vectorCount - 1 do
+                let vector =
+                    layout
+                    |> List.map (fun (label, offset, width) ->
+                        label, bigint ((pattern >>> offset) &&& ((1 <<< width) - 1)))
+                    |> Map.ofList
+                let before, after = evaluate original vector, evaluate imported vector
+                vectors <- vectors + 1
+                if isSeededReconvergent || isSeededMultiBit then seenOutput <- Set.add before["Y"] seenOutput
+                if requiresFanOut then
+                    if (pattern &&& 1) = 0 then aLow <- before
+                    else
+                        for KeyValue(port, value) in before do
+                            if aLow[port] <> value then sensitiveOutputs <- Set.add port sensitiveOutputs
+
+                let expected =
+                    match testCase.Mode with
+                    | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
+                    | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
+                    | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
+                    | "seeded-multibit" -> Some (MultiBitCases.expected gatePlan vector)
+                    | _ -> None
+                if isMultiBitAnd && vector["B"] = 3I && (vector["A"] = 1I || vector["A"] = 2I) then
+                    spotChecks <-
+                        {| inputs = namedValues vector
+                           original = string before["Y"]
+                           imported = string after["Y"]
+                           expected = string (Map.find "Y" (Option.get expected)) |} :: spotChecks
+                referenceChecks <- referenceChecks + (expected |> Option.map (fun values -> 2 * values.Count) |> Option.defaultValue 0)
+                if before <> after || (expected |> Option.exists (fun value -> before <> value || after <> value)) then
+                    let outputs =
+                        before |> Map.toArray |> Array.choose (fun (port, originalValue) ->
+                            let importedValue = Map.find port after
+                            let reference = expected |> Option.map (Map.find port)
+                            if originalValue = importedValue && (reference |> Option.forall ((=) originalValue)) then None
+                            else
+                                let width = Map.find port (Map.ofList outputs)
+                                let differingBits =
+                                    [| for bit in 0 .. width - 1 do
+                                           let mask = 1I <<< bit
+                                           let originalBit, importedBit = originalValue &&& mask, importedValue &&& mask
+                                           if originalBit <> importedBit ||
+                                              (reference |> Option.exists (fun value -> (value &&& mask) <> originalBit)) then
+                                               yield bit |]
+                                Some {| port = port
+                                        differingBits = differingBits
+                                        original = string originalValue
+                                        imported = string importedValue
+                                        expected = reference |> Option.map string |> Option.toObj |})
+                    mismatch <- box {| inputs = namedValues vector; outputs = outputs |}
+                    failwithf "Behaviour mismatch: %A -> %A / %A (expected %A)" vector before after expected
+            match injection with
+            | Some (label, _) ->
+                stage <- "fault-injection-verification"
+                failwithf "Variant %s unexpectedly completed all comparisons" label
+            | None -> ()
+            if isSeededMultiBit then
+                outputVaries <- box (seenOutput.Count > 1)
+            elif isSeededReconvergent then
+                outputVaries <- box (Set.contains 0I seenOutput && Set.contains 1I seenOutput)
+            if requiresFanOut && sensitiveOutputs <> Set.ofList [ "Y1"; "Y2" ] then
+                stage <- "fan-out-observability"
+                failwithf "Expected A to affect both outputs independently; affected %A" sensitiveOutputs
+            None
+        with error ->
+            Some (error.ToString())
+
+    let passed = Option.isNone failure
+    match failure with
+    | None -> printfn "PASSED %s vectors=%d" testCase.Id vectors
+    | Some error -> printfn "FAILED %s stage=%s vectors=%d %s" testCase.Id stage vectors error
+#if FABLE_COMPILER
+    let seed = testCase.Seed |> Option.map box |> Option.defaultValue null
+    let result =
+        {| id = testCase.Id
+           seed = seed
+           gateCount = testCase.GateCount
+           bitWidth = bitWidth
+           gatePlan = MultiBitCases.describe gatePlan
+           passed = passed
+           vectors = vectors
+           stage = if passed then null else stage
+           error = Option.toObj failure
+           mismatch = mismatch
+           fanOut = fanOut
+           reconvergence = reconvergence
+           outputVaries = outputVaries
+           referenceChecks = referenceChecks
+           exportedDeclarations = exportedDeclarations
+           portWidths = portWidths
+           spotChecks = spotChecks |> List.rev |> List.toArray
+           outputsAffectedByA = Set.toArray sensitiveOutputs
+           injection = injection |> Option.map fst |> Option.toObj
+           source = source
+           variantSource = variantSource |}
+    printfn "FUZZ_CASE %s" (stringify (box result))
+#endif
+    passed, vectors
+
+let private cases config =
+    seq {
+        if config.mode = "fixed-multibit-and" then
+            yield { Id = "fixed-multibit-and"; Seed = None; GateCount = 1; Mode = config.mode }
+        elif config.mode = "fixed-reconvergent" then
+            yield { Id = "fixed-reconvergent"; Seed = None; GateCount = 4; Mode = config.mode }
+        elif config.mode = "fixed-fan-out" then
+            yield { Id = "fixed-fan-out"; Seed = None; GateCount = 3; Mode = config.mode }
+        elif config.mode = "baseline" then
+            yield { Id = "fixed-and"; Seed = None; GateCount = 1; Mode = config.mode }
+            for count in 1 .. 10 do
+                let seed = 5000 + count
+                yield { Id = $"{count}/{seed}"; Seed = Some seed; GateCount = count; Mode = config.mode }
+        else
+            for seed in int64 config.firstSeed .. int64 config.lastSeed do
+                yield { Id = $"seed-{seed}"; Seed = Some (int seed); GateCount = config.gateCount; Mode = config.mode }
+    }
 
 [<EntryPoint>]
 let main _ =
     let startTime = TimeHelpers.getTimeMs ()
-    let fixedCanvas () = Generator.fixedAndCanvas ()
-    let cases = ("fixed-and", fixedCanvas) :: [ for id in 1 .. 10 -> $"{id}/{5000 + id}", fun () -> Generator.generateCanvas (5000 + id) id ]
-    let results =
-        cases |> List.map (fun (caseId, createCanvas) ->
-            try Some (runCase caseId (createCanvas ()))
-            with error -> printfn "FAILED %s %O" caseId error; None)
-    let passed = List.choose id results
+    let mutable total, passed, vectors = 0L, 0L, 0L
+    let runConfig = config ()
+    let injection =
+        if runConfig.injectParseError then Some ("G6-missing-rhs", "assign G6 = ;")
+        elif runConfig.injectOutputMismatch then Some ("G6-xor-to-or", "assign G6 = G4 | G5;")
+        else None
+    for testCase in cases runConfig do
+        let success, compared = runCase injection runConfig.bitWidth testCase
+        total <- total + 1L
+        if success then passed <- passed + 1L
+        vectors <- vectors + int64 compared
     printfn "RESULT passed=%d total=%d vectors=%d execution_ms=%.3f"
-        passed.Length cases.Length (List.sum passed) (TimeHelpers.getTimeMs () - startTime)
-    if passed.Length = cases.Length then 0 else 1
+        passed total vectors (TimeHelpers.getTimeMs () - startTime)
+    if passed = total then 0 else 1

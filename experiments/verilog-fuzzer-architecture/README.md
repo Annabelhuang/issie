@@ -1,0 +1,49 @@
+# Electron Verilog round-trip fuzzer
+
+Run these commands from the Issie worktree root in Windows PowerShell. A fresh checkout needs `dotnet tool restore`, `dotnet paket restore` and `npm.cmd ci`. The Electron npm launcher resolves the pinned Electron executable and can install it on first use.
+
+```powershell
+$runner = 'experiments/verilog-fuzzer-architecture/run-electron-fuzzer.ps1'
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -Baseline
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Seed 5006 -GateCount 6
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -FirstSeed 5000 -LastSeed 5099 -GateCount 6
+```
+
+Baseline mode is also the default. It includes the fixed AND and seeds 5001–5010 with gate counts 1–10 respectively. The single-seed and inclusive-range modes run only the requested generated circuits. Gate counts are limited to 1–10 because the fuzzer exhausts all one-bit inputs. Omit `-SkipBuild` after changing the F# sources or build configuration. The runner prepares the extracted sources, restores the project and builds the Fable bundle before launching Electron.
+
+Each run prints a unique results directory under `fuzzer-results/`. Its `cases.jsonl` records the seed, gate count, outcome, number of completed comparisons and failure details per circuit. A mismatching vector counts as a completed comparison and includes the input values and the differing named outputs. The referenced `.v` file contains the original export whenever a case finished after export. `summary.json` records the planned and completed case counts, passes, failures, compared vectors, elapsed time and any runtime error. A timeout leaves the completed cases available and returns a nonzero exit code, as does a failed case. The timeout defaults to 30 seconds and can be set with `-TimeoutMs`.
+
+The historical architecture comparison captures in `docs/dev/verilog-fuzzer-architecture-results/` are separate from these runs.
+
+## Fan-out coverage
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedFanOut
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -FanOut -FirstSeed 5000 -LastSeed 5099 -GateCount 6
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -FanOut -Seed 5006 -GateCount 6
+```
+
+The fixed case checks that the AND output `T` drives both the XOR and OR input ports. Its 16 input vectors compare the original and imported outputs to each other and to `Y1 = (A & B) ^ C` and `Y2 = (A & B) | D`. The seeded mode uses 3–10 gates. A shared gate drives a continuation of the main chain and a separate final gate. The two branches lead to `Y1` and `Y2` respectively. Both modes check those paths on the original canvas and verify that changing input `A` can change each output with the other inputs held constant.
+
+The per-case `fanOut` array identifies each shared gate output and the downstream gate input ports and reachable outputs. `outputsAffectedByA` records the sensitivity check, `referenceChecks` counts scalar comparisons against the fixed Boolean reference, and `casesWithFanOut` in the summary counts cases with detected fan-out. `-Baseline` keeps its original workload.
+
+## Reconvergent fan-out coverage
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedReconvergent
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Reconvergent -FirstSeed 5000 -LastSeed 5099 -GateCount 6
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Reconvergent -Seed 5006 -GateCount 6
+```
+
+Seeded reconvergence uses 4–10 gates. The seed chooses the fork position and gate types. The actual canvas must contain two different downstream gates driven by one output port, feeding distinct input ports of one join, with a path from that join to the sheet output. The per-case `reconvergence` record identifies those edges and ports. `outputVaries` is true if Y takes both values and false for a constant output after a complete comparison. It is null when the run does not complete the comparison or uses another mode. The summary counts verified reconvergence and constant-output cases separately.
+
+## Multi-bit chains and controlled failures
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -FixedMultiBitAnd
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -MultiBit -BitWidth 3 -GateCount 3 -FirstSeed 5000 -LastSeed 5049
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Reconvergent -Seed 5006 -GateCount 6 -InjectParseError
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Reconvergent -Seed 5006 -GateCount 6 -InjectOutputMismatch
+```
+
+Seeded multi-bit chains contain three bitwise gates at width 2 or 3. Each input vector is checked against a separate bitwise reference. The two fault injections are mutually exclusive and limited to the indicated six-gate case. Expect exit 1 and stage `parse` or `vector-comparison` respectively. The runner archives each variant alongside the original Verilog.
