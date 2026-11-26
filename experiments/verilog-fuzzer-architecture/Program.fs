@@ -101,6 +101,54 @@ let private fixedMultiBitAndCanvas () : CanvasState =
     [ a; b; gate; y ],
     [ CanvasBuilder.conn a 0 gate 0; CanvasBuilder.conn b 0 gate 1; CanvasBuilder.conn gate 0 y 0 ]
 
+let private fixedDffCanvas () : CanvasState =
+    let d = CanvasBuilder.makeComp 1 0 1 (Input1(1, None)) "D"
+    let flipFlop = CanvasBuilder.makeComp 2 1 1 DFF "DFF_STATE"
+    let q = CanvasBuilder.makeComp 3 1 0 (Output 1) "Q"
+    [ d; flipFlop; q ], [ CanvasBuilder.conn d 0 flipFlop 0; CanvasBuilder.conn flipFlop 0 q 0 ]
+
+type private DffSample =
+    { cycle: int
+      tick: int
+      phase: string
+      d: int
+      expectedQ: int
+      originalQ: int
+      importedQ: int }
+
+let private checkDffTiming original imported record =
+    let drive tick d (sim: SimulationData) =
+        let (cid, _, width) = List.exactlyOne sim.Inputs
+        FastExtract.changeInput cid (IData (NumberHelpers.convertBigintToFastData width (bigint (d: int)))) tick sim.FastSim
+    let readQ tick (sim: SimulationData) =
+        let (cid, _, _) = List.exactlyOne sim.Outputs
+        match FastExtract.extractFastSimulationOutput sim.FastSim tick (cid, []) (OutputPortNumber 0) with
+        | IData data -> int data.GetBigInt
+        | IAlg _ -> failwith "Algebraic Q"
+    let advance tick (sim: SimulationData) =
+        match FastRun.runFastSimulation None tick sim.FastSim with
+        | RunCompleted -> ()
+        | RunStoppedAt actual -> failwithf "Expected to advance to tick %d, stopped at %d" tick actual
+    let sample cycle tick phase d expected =
+        let result =
+            { cycle = cycle; tick = tick; phase = phase; d = d; expectedQ = expected
+              originalQ = readQ tick original; importedQ = readQ tick imported }
+        record result
+        if result.originalQ <> expected || result.importedQ <> expected then
+            failwithf "Cycle %d %s: D=%d, expected Q=%d, original Q=%d, imported Q=%d"
+                cycle phase d expected result.originalQ result.importedQ
+
+    let mutable captured = 0
+    for tick, d in List.indexed [0; 1; 0; 1] do
+        let cycle = tick + 1
+        drive tick d original
+        drive tick d imported
+        sample cycle tick "before-edge" d captured
+        advance cycle original
+        advance cycle imported
+        sample cycle cycle "after-edge" d d
+        captured <- d
+
 let private replaceG6Assignment replacement (source: string) =
     let expected = "assign G6 = G4 ^ G5;"
     let lines = source.Split('\n')
@@ -122,6 +170,9 @@ let private runCase injection bitWidth testCase =
     let mutable sensitiveOutputs = Set.empty
     let mutable reconvergence: obj = null
     let mutable outputVaries: obj = null
+    let isDff = testCase.Mode = "fixed-dff"
+    let dffSamples = ResizeArray<DffSample>()
+    let mutable importedClockedComponents = [||]
     let isMultiBitAnd = testCase.Mode = "fixed-multibit-and"
     let isSeededMultiBit = testCase.Mode = "seeded-multibit"
     let isMultiBit = isMultiBitAnd || isSeededMultiBit
@@ -137,6 +188,7 @@ let private runCase injection bitWidth testCase =
         try
             let canvas =
                 match testCase.Mode, testCase.Seed with
+                | "fixed-dff", _ -> fixedDffCanvas ()
                 | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
                 | "seeded-multibit", Some seed ->
                     gatePlan <- MultiBitCases.generate seed
@@ -176,18 +228,23 @@ let private runCase injection bitWidth testCase =
             stage <- "original-simulation"
             let original = start "original" canvas
             stage <- "export"
-            source <- Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
+            source <-
+                if isDff then Verilog.getVerilogForRoundTrip original.FastSim
+                else Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
             let escaped = source.Replace("\r", "").Replace("\n", "\\n")
             printfn "VERILOG %s %s" testCase.Id escaped
 
-            if isMultiBit then
+            if isMultiBit || isDff then
                 stage <- "export-port-declarations"
                 exportedDeclarations <-
                     source.Split('\n')
                     |> Array.map (fun line -> line.Trim())
                     |> Array.filter (fun line -> line.StartsWith("input ") || line.StartsWith("output "))
-                let slice = $"[{bitWidth - 1}:0]"
-                let expected = [| $"input bit {slice} A;"; $"input bit {slice} B;"; $"output bit {slice} Y;" |]
+                let expected =
+                    if isDff then [| "input bit D;"; "input bit clk;"; "output bit Q;" |]
+                    else
+                        let slice = $"[{bitWidth - 1}:0]"
+                        [| $"input bit {slice} A;"; $"input bit {slice} B;"; $"output bit {slice} Y;" |]
                 if Array.sort exportedDeclarations <> expected then
                     failwithf "Unexpected Verilog port declarations: %A" exportedDeclarations
 
@@ -213,6 +270,14 @@ let private runCase injection bitWidth testCase =
             stage <- "sheet-build"
             // Standalone cases do not perform editor actions for custom instances or parameter overrides.
             let importedCanvas = SheetCreator.createSheet ast project Unchecked.defaultof<_> ignore
+            if isDff then
+                importedClockedComponents <-
+                    fst importedCanvas
+                    |> List.choose (fun comp ->
+                        match comp.Type with
+                        | DFF | Register _ -> Some {| label = comp.Label; componentType = sprintf "%A" comp.Type |}
+                        | _ -> None)
+                    |> List.toArray
             stage <- "imported-simulation"
             let imported = start "imported" importedCanvas
 
@@ -236,79 +301,89 @@ let private runCase injection bitWidth testCase =
                 (inputs <> [ "A", 1; "B", 1; "C", 1; "D", 1 ] || signature original.Outputs <> [ "Y", 1 ]) then
                 failwith "Expected one-bit inputs A, B, C, D and one-bit output Y"
 
-            stage <- "vector-comparison"
-            let inputOrder = if isReconvergent || isMultiBit then List.rev inputs else inputs
-            let layout, inputBits =
-                inputOrder |> List.mapFold (fun offset (label, width) -> (label, offset, width), offset + width) 0
-            let vectorCount = 1 <<< inputBits
-            // Sorted inputs put A at bit 0, so consecutive even/odd vectors differ only in A.
-            if requiresFanOut && fst (List.head inputs) <> "A" then
-                failwith "Expected A as the first input"
-            let mutable aLow = Map.empty
-            let mutable seenOutput = Set.empty
-            for pattern in 0 .. vectorCount - 1 do
-                let vector =
-                    layout
-                    |> List.map (fun (label, offset, width) ->
-                        label, bigint ((pattern >>> offset) &&& ((1 <<< width) - 1)))
-                    |> Map.ofList
-                let before, after = evaluate original vector, evaluate imported vector
-                vectors <- vectors + 1
-                if isSeededReconvergent || isSeededMultiBit then seenOutput <- Set.add before["Y"] seenOutput
-                if requiresFanOut then
-                    if (pattern &&& 1) = 0 then aLow <- before
-                    else
-                        for KeyValue(port, value) in before do
-                            if aLow[port] <> value then sensitiveOutputs <- Set.add port sensitiveOutputs
+            if isDff then
+                if inputs <> [ "D", 1 ] || outputs <> [ "Q", 1 ] then
+                    failwithf "Expected just data input D and output Q; got %A / %A" inputs outputs
+                stage <- "timing-comparison"
+                checkDffTiming original imported (fun sample ->
+                    dffSamples.Add sample
+                    referenceChecks <- referenceChecks + 2
+                    if sample.originalQ <> sample.expectedQ || sample.importedQ <> sample.expectedQ then
+                        mismatch <- box sample)
+            else
+                stage <- "vector-comparison"
+                let inputOrder = if isReconvergent || isMultiBit then List.rev inputs else inputs
+                let layout, inputBits =
+                    inputOrder |> List.mapFold (fun offset (label, width) -> (label, offset, width), offset + width) 0
+                let vectorCount = 1 <<< inputBits
+                // Sorted inputs put A at bit 0, so consecutive even/odd vectors differ only in A.
+                if requiresFanOut && fst (List.head inputs) <> "A" then
+                    failwith "Expected A as the first input"
+                let mutable aLow = Map.empty
+                let mutable seenOutput = Set.empty
+                for pattern in 0 .. vectorCount - 1 do
+                    let vector =
+                        layout
+                        |> List.map (fun (label, offset, width) ->
+                            label, bigint ((pattern >>> offset) &&& ((1 <<< width) - 1)))
+                        |> Map.ofList
+                    let before, after = evaluate original vector, evaluate imported vector
+                    vectors <- vectors + 1
+                    if isSeededReconvergent || isSeededMultiBit then seenOutput <- Set.add before["Y"] seenOutput
+                    if requiresFanOut then
+                        if (pattern &&& 1) = 0 then aLow <- before
+                        else
+                            for KeyValue(port, value) in before do
+                                if aLow[port] <> value then sensitiveOutputs <- Set.add port sensitiveOutputs
 
-                let expected =
-                    match testCase.Mode with
-                    | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
-                    | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
-                    | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
-                    | "seeded-multibit" -> Some (MultiBitCases.expected gatePlan vector)
-                    | _ -> None
-                if isMultiBitAnd && vector["B"] = 3I && (vector["A"] = 1I || vector["A"] = 2I) then
-                    spotChecks <-
-                        {| inputs = namedValues vector
-                           original = string before["Y"]
-                           imported = string after["Y"]
-                           expected = string (Map.find "Y" (Option.get expected)) |} :: spotChecks
-                referenceChecks <- referenceChecks + (expected |> Option.map (fun values -> 2 * values.Count) |> Option.defaultValue 0)
-                if before <> after || (expected |> Option.exists (fun value -> before <> value || after <> value)) then
-                    let outputs =
-                        before |> Map.toArray |> Array.choose (fun (port, originalValue) ->
-                            let importedValue = Map.find port after
-                            let reference = expected |> Option.map (Map.find port)
-                            if originalValue = importedValue && (reference |> Option.forall ((=) originalValue)) then None
-                            else
-                                let width = Map.find port (Map.ofList outputs)
-                                let differingBits =
-                                    [| for bit in 0 .. width - 1 do
-                                           let mask = 1I <<< bit
-                                           let originalBit, importedBit = originalValue &&& mask, importedValue &&& mask
-                                           if originalBit <> importedBit ||
-                                              (reference |> Option.exists (fun value -> (value &&& mask) <> originalBit)) then
-                                               yield bit |]
-                                Some {| port = port
-                                        differingBits = differingBits
-                                        original = string originalValue
-                                        imported = string importedValue
-                                        expected = reference |> Option.map string |> Option.toObj |})
-                    mismatch <- box {| inputs = namedValues vector; outputs = outputs |}
-                    failwithf "Behaviour mismatch: %A -> %A / %A (expected %A)" vector before after expected
-            match injection with
-            | Some (label, _) ->
-                stage <- "fault-injection-verification"
-                failwithf "Variant %s unexpectedly completed all comparisons" label
-            | None -> ()
-            if isSeededMultiBit then
-                outputVaries <- box (seenOutput.Count > 1)
-            elif isSeededReconvergent then
-                outputVaries <- box (Set.contains 0I seenOutput && Set.contains 1I seenOutput)
-            if requiresFanOut && sensitiveOutputs <> Set.ofList [ "Y1"; "Y2" ] then
-                stage <- "fan-out-observability"
-                failwithf "Expected A to affect both outputs independently; affected %A" sensitiveOutputs
+                    let expected =
+                        match testCase.Mode with
+                        | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
+                        | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
+                        | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
+                        | "seeded-multibit" -> Some (MultiBitCases.expected gatePlan vector)
+                        | _ -> None
+                    if isMultiBitAnd && vector["B"] = 3I && (vector["A"] = 1I || vector["A"] = 2I) then
+                        spotChecks <-
+                            {| inputs = namedValues vector
+                               original = string before["Y"]
+                               imported = string after["Y"]
+                               expected = string (Map.find "Y" (Option.get expected)) |} :: spotChecks
+                    referenceChecks <- referenceChecks + (expected |> Option.map (fun values -> 2 * values.Count) |> Option.defaultValue 0)
+                    if before <> after || (expected |> Option.exists (fun value -> before <> value || after <> value)) then
+                        let outputs =
+                            before |> Map.toArray |> Array.choose (fun (port, originalValue) ->
+                                let importedValue = Map.find port after
+                                let reference = expected |> Option.map (Map.find port)
+                                if originalValue = importedValue && (reference |> Option.forall ((=) originalValue)) then None
+                                else
+                                    let width = Map.find port (Map.ofList outputs)
+                                    let differingBits =
+                                        [| for bit in 0 .. width - 1 do
+                                               let mask = 1I <<< bit
+                                               let originalBit, importedBit = originalValue &&& mask, importedValue &&& mask
+                                               if originalBit <> importedBit ||
+                                                  (reference |> Option.exists (fun value -> (value &&& mask) <> originalBit)) then
+                                                   yield bit |]
+                                    Some {| port = port
+                                            differingBits = differingBits
+                                            original = string originalValue
+                                            imported = string importedValue
+                                            expected = reference |> Option.map string |> Option.toObj |})
+                        mismatch <- box {| inputs = namedValues vector; outputs = outputs |}
+                        failwithf "Behaviour mismatch: %A -> %A / %A (expected %A)" vector before after expected
+                match injection with
+                | Some (label, _) ->
+                    stage <- "fault-injection-verification"
+                    failwithf "Variant %s unexpectedly completed all comparisons" label
+                | None -> ()
+                if isSeededMultiBit then
+                    outputVaries <- box (seenOutput.Count > 1)
+                elif isSeededReconvergent then
+                    outputVaries <- box (Set.contains 0I seenOutput && Set.contains 1I seenOutput)
+                if requiresFanOut && sensitiveOutputs <> Set.ofList [ "Y1"; "Y2" ] then
+                    stage <- "fan-out-observability"
+                    failwithf "Expected A to affect both outputs independently; affected %A" sensitiveOutputs
             None
         with error ->
             Some (error.ToString())
@@ -334,6 +409,8 @@ let private runCase injection bitWidth testCase =
            reconvergence = reconvergence
            outputVaries = outputVaries
            referenceChecks = referenceChecks
+           timingSamples = dffSamples.ToArray()
+           importedClockedComponents = importedClockedComponents
            exportedDeclarations = exportedDeclarations
            portWidths = portWidths
            spotChecks = spotChecks |> List.rev |> List.toArray
@@ -347,7 +424,9 @@ let private runCase injection bitWidth testCase =
 
 let private cases config =
     seq {
-        if config.mode = "fixed-multibit-and" then
+        if config.mode = "fixed-dff" then
+            yield { Id = "fixed-dff"; Seed = None; GateCount = 1; Mode = config.mode }
+        elif config.mode = "fixed-multibit-and" then
             yield { Id = "fixed-multibit-and"; Seed = None; GateCount = 1; Mode = config.mode }
         elif config.mode = "fixed-reconvergent" then
             yield { Id = "fixed-reconvergent"; Seed = None; GateCount = 4; Mode = config.mode }

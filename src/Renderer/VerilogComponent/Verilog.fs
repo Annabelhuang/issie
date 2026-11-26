@@ -347,13 +347,16 @@ let getZeros width =
     | _ -> $"{width}'h0"
 
 /// what verilog declaration should the output signal have?
-let fastOutputDefinition (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
+let private fastOutputDefinition roundTripDff (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
     let (OutputPortNumber n) = opn
     let name = fc.VerilogOutputName[n]
     let vDef = getVPortOutWithSlice fc opn
 
     match fc.FType, fc.AccessPath with
     | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
+    // A two-state SystemVerilog bit defaults to zero. An explicit declaration
+    // assignment would be treated as a continuous driver by Issie's importer.
+    | DFF, _ when roundTripDff -> $"bit {vDef.TrimStart()};\n"
     | DFF, _
     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
     | Input _, _ -> failwithf "Legacy Input component types should never occur"
@@ -370,7 +373,7 @@ let fastOutputDefinition (vType:VMode) (fc: FastComponent) (opn: OutputPortNumbe
     | _ -> $"wire {vDef};\n"
 
 /// Translates from a component to its Verilog description
-let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
+let private getVerilogComponent roundTripDff (fs: FastSimulation) (fc: FastComponent) =
     let ins i = getVPortInput fs fc (InputPortNumber i)
     let outs i = getVPortOut fc (OutputPortNumber i)
     let name = fc.VerilogComponentName
@@ -412,6 +415,7 @@ let getVerilogComponent (fs: FastSimulation) (fc: FastComponent) =
     | CounterNoEnable _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : (%s{outs 0}+1'b1) ;\n"
     | CounterNoLoad _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0} ? (%s{outs 0}+1'b1) : %s{outs 0};\n"
     | CounterNoEnableLoad _ -> $"always @(posedge clk) %s{outs 0} <= (%s{outs 0}+1'b1) ;\n"
+    | DFF when roundTripDff -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | DFF
     | Register _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | Constant1 (w, c,_) 
@@ -607,13 +611,13 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
     |> fun s -> [| s |]
 
 /// return the wire and reg definitions needed to make the verilog design work.
-let getMainSignalDefinitions (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
+let private getMainSignalDefinitions roundTripDff (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
     fs.FCompsByIndex
     |> Array.filter (fun fc -> fc.Active)
     |> Array.collect
         (fun fc ->
             fc.Outputs
-            |> Array.mapi (fun i _ -> fastOutputDefinition vType fc (OutputPortNumber i)))
+            |> Array.mapi (fun i _ -> fastOutputDefinition roundTripDff vType fc (OutputPortNumber i)))
     |> Array.sort
     |> Array.append (match (vType, profile) with
                      | (ForSimulation, _) -> [| "reg clk;\n" |]
@@ -624,9 +628,9 @@ let getMainSignalDefinitions (vType: VMode) (profile: CompilationProfile) (fs: F
 /// NB a hybrid component (AsyncRAM1) is in both FClockedComps and FOrderedComps, since it has both
 /// clocked and combinational behaviour. Its Verilog describes the whole component, so it must be
 /// written once: activeComps drops the hybrid copy from the combinational half.
-let getMainHardware (fs: FastSimulation) =
+let private getMainHardware roundTripDff (fs: FastSimulation) =
     activeComps fs
-    |> Array.map (getVerilogComponent fs)
+    |> Array.map (getVerilogComponent roundTripDff fs)
 
 /// make a simple testbench which displays module outputs for the first 30 clock cycles
 let getInitialSimulationBlock (vType:VMode) (fs: FastSimulation) =
@@ -802,17 +806,23 @@ end
 /// data structure.
 /// To simulate this you would need to set up clk as a clock input, and provide stimulus for other inputs if
 /// there are any.
-let getVerilog (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
+let private emitVerilog roundTripDff (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
     // make sure we have Ok names to use for output
     writeVerilogNames fs
 
     [| getInstantiatedModules profile fs
        getMainHeader vType profile fs
-       getMainSignalDefinitions vType profile fs
-       getMainHardware fs
+       getMainSignalDefinitions roundTripDff vType profile fs
+       getMainHardware roundTripDff fs
        getInitialSimulationBlock vType fs
        getDebugController profile fs
        [| "endmodule\n" |] |]
     |> Array.map (String.concat "")
     |> String.concat "\n"
-   
+
+let getVerilog (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
+    emitVerilog false vType fs profile
+
+/// Release synthesis text for Issie's Verilog importer, with compatible syntax for plain DFFs.
+let getVerilogForRoundTrip (fs: FastSimulation) =
+    emitVerilog true ForSynthesis fs Release

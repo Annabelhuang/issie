@@ -47,3 +47,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Reconver
 ```
 
 Seeded multi-bit chains contain three bitwise gates at width 2 or 3. Each input vector is checked against a separate bitwise reference. The two fault injections are mutually exclusive and limited to the indicated six-gate case. Expect exit 1 and stage `parse` or `vector-comparison` respectively. The runner archives each variant alongside the original Verilog.
+
+## Fixed DFF
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedDff
+```
+
+The DFF case imports its round-trip export directly and records eight samples across four clock edges, starting with Q at tick 0. Its export uses default-zero two-state storage and an `always_ff` block. The legacy synthesis and simulation export entry points retain their syntax.
