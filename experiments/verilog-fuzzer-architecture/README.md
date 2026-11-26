@@ -67,3 +67,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Sequenti
 ```
 
 The sequential modes use the production round-trip exporter. The runner checks the original and imported driver graphs and records input stimuli, register dependencies, and before/after-edge samples, including tick zero. The reference evaluates all next-state expressions against the same old state before advancing. Random cases use six seeded input patterns. The summary counts timing samples separately from combinational vectors.
+
+
+## Independent SystemVerilog comparison on Windows
+
+Use Ubuntu WSL with Icarus Verilog. The default tool path points to a package extracted under the ignored build directory. To set it up from the Issie root on Ubuntu 24.04 amd64:
+
+```powershell
+$toolDir = 'build-fable/fuzzer-architecture/external-tools'
+New-Item -ItemType Directory -Force $toolDir | Out-Null
+Push-Location $toolDir
+wsl -d Ubuntu-24.04 -- apt-get download iverilog
+wsl -d Ubuntu-24.04 -- bash -lc 'pkg=$(ls -t iverilog_*_amd64.deb | head -n 1); dpkg-deb -x "$pkg" iverilog'
+Pop-Location
+```
+
+Build and run `-Baseline`, `-FixedDff`, `-FixedMultiBitAnd`, and `-FixedDffChain` with the Electron runner. Pass their printed run directory names in that order. The last two names may be omitted for the initial AND/DFF pair.
+
+```powershell
+node experiments/verilog-fuzzer-architecture/cross-check-sv.cjs $baselineRun $dffRun $multibitRun $chainRun
+```
+
+The script copies the original exports byte-for-byte, compiles them with `iverilog -g2012`, and runs `vvp` with the generated testbenches. The testbench samples after a delay so nonblocking updates are visible. Four-state output values are retained in the comparison. Results under `fuzzer-results/external-sv-*` include the HDL, testbench, version, commands, stdout, stderr, all sample comparisons and the first difference, if any. The command exits nonzero on compilation, execution or comparison failure.

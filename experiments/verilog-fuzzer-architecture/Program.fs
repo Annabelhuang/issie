@@ -188,6 +188,7 @@ let private runCase injection bitWidth testCase =
     let mutable exportedDeclarations = [||]
     let mutable portWidths: obj = null
     let mutable spotChecks = []
+    let vectorSamples = ResizeArray<_>()
     let isSeededReconvergent = testCase.Mode = "seeded-reconvergent"
     let isReconvergent = testCase.Mode = "fixed-reconvergent"
     let requiresFanOut = testCase.Mode = "fixed-fan-out" || testCase.Mode = "seeded-fan-out"
@@ -367,6 +368,7 @@ let private runCase injection bitWidth testCase =
                         | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
                         | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
                         | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
+                        | "baseline" when testCase.Id = "fixed-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
                         | "seeded-multibit" -> Some (MultiBitCases.expected gatePlan vector)
                         | _ -> None
                     if isMultiBitAnd && vector["B"] = 3I && (vector["A"] = 1I || vector["A"] = 2I) then
@@ -375,6 +377,11 @@ let private runCase injection bitWidth testCase =
                                original = string before["Y"]
                                imported = string after["Y"]
                                expected = string (Map.find "Y" (Option.get expected)) |} :: spotChecks
+                    if isMultiBitAnd || testCase.Id = "fixed-and" then
+                        vectorSamples.Add
+                            {| inputs = namedValues vector
+                               outputs = (Option.get expected) |> Map.toArray |> Array.map (fun (port, value) ->
+                                   {| port = port; expected = string value; original = string before[port]; imported = string after[port] |}) |}
                     referenceChecks <- referenceChecks + (expected |> Option.map (fun values -> 2 * values.Count) |> Option.defaultValue 0)
                     if before <> after || (expected |> Option.exists (fun value -> before <> value || after <> value)) then
                         let outputs =
@@ -450,6 +457,7 @@ let private runCase injection bitWidth testCase =
            exportedDeclarations = exportedDeclarations
            portWidths = portWidths
            spotChecks = spotChecks |> List.rev |> List.toArray
+           vectorSamples = vectorSamples.ToArray()
            outputsAffectedByA = Set.toArray sensitiveOutputs
            injection = injection |> Option.map fst |> Option.toObj
            source = source
