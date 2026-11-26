@@ -170,6 +170,12 @@ let private runCase injection bitWidth testCase =
     let mutable sensitiveOutputs = Set.empty
     let mutable reconvergence: obj = null
     let mutable outputVaries: obj = null
+    let sequentialDesign =
+        match testCase.Mode with
+        | "fixed-dff-chain" -> Some SequentialCases.chain
+        | _ -> None
+    let sequentialSamples = ResizeArray<SequentialCases.Sample>()
+    let mutable sequentialWiring: obj = null
     let isDff = testCase.Mode = "fixed-dff"
     let dffSamples = ResizeArray<DffSample>()
     let mutable importedClockedComponents = [||]
@@ -188,6 +194,7 @@ let private runCase injection bitWidth testCase =
         try
             let canvas =
                 match testCase.Mode, testCase.Seed with
+                | "fixed-dff-chain", _ -> SequentialCases.canvas SequentialCases.chain
                 | "fixed-dff", _ -> fixedDffCanvas ()
                 | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
                 | "seeded-multibit", Some seed ->
@@ -229,7 +236,7 @@ let private runCase injection bitWidth testCase =
             let original = start "original" canvas
             stage <- "export"
             source <-
-                if isDff then Verilog.getVerilogForRoundTrip original.FastSim
+                if isDff || Option.isSome sequentialDesign then Verilog.getVerilogForRoundTrip original.FastSim
                 else Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
             let escaped = source.Replace("\r", "").Replace("\n", "\\n")
             printfn "VERILOG %s %s" testCase.Id escaped
@@ -301,7 +308,22 @@ let private runCase injection bitWidth testCase =
                 (inputs <> [ "A", 1; "B", 1; "C", 1; "D", 1 ] || signature original.Outputs <> [ "Y", 1 ]) then
                 failwith "Expected one-bit inputs A, B, C, D and one-bit output Y"
 
-            if isDff then
+            match sequentialDesign with
+            | Some design ->
+                stage <- "sequential-wiring"
+                let expectedInputs = design.Inputs |> List.sort |> List.map (fun name -> name, 1)
+                let expectedOutputs = design.Registers |> List.map (fun (name, _) -> name, 1) |> List.sort
+                if inputs <> expectedInputs || outputs <> expectedOutputs then
+                    failwithf "Unexpected sequential ports: %A / %A" inputs outputs
+                sequentialWiring <- box {| original = SequentialCases.inspect design original
+                                           imported = SequentialCases.inspect design imported |}
+                stage <- "timing-comparison"
+                SequentialCases.checkTiming design original imported (fun sample ->
+                    sequentialSamples.Add sample
+                    referenceChecks <- referenceChecks + 2 * sample.outputs.Length
+                    if sample.outputs |> Array.exists (fun row -> row.original <> row.expected || row.imported <> row.expected) then
+                        mismatch <- box sample)
+            | None when isDff ->
                 if inputs <> [ "D", 1 ] || outputs <> [ "Q", 1 ] then
                     failwithf "Expected just data input D and output Q; got %A / %A" inputs outputs
                 stage <- "timing-comparison"
@@ -310,7 +332,7 @@ let private runCase injection bitWidth testCase =
                     referenceChecks <- referenceChecks + 2
                     if sample.originalQ <> sample.expectedQ || sample.importedQ <> sample.expectedQ then
                         mismatch <- box sample)
-            else
+            | None ->
                 stage <- "vector-comparison"
                 let inputOrder = if isReconvergent || isMultiBit then List.rev inputs else inputs
                 let layout, inputBits =
@@ -409,7 +431,8 @@ let private runCase injection bitWidth testCase =
            reconvergence = reconvergence
            outputVaries = outputVaries
            referenceChecks = referenceChecks
-           timingSamples = dffSamples.ToArray()
+           timingSamples = if Option.isSome sequentialDesign then box (sequentialSamples.ToArray()) else box (dffSamples.ToArray())
+           sequentialWiring = sequentialWiring
            importedClockedComponents = importedClockedComponents
            exportedDeclarations = exportedDeclarations
            portWidths = portWidths
@@ -424,7 +447,9 @@ let private runCase injection bitWidth testCase =
 
 let private cases config =
     seq {
-        if config.mode = "fixed-dff" then
+        if config.mode = "fixed-dff-chain" then
+            yield { Id = "fixed-dff-chain"; Seed = None; GateCount = 2; Mode = config.mode }
+        elif config.mode = "fixed-dff" then
             yield { Id = "fixed-dff"; Seed = None; GateCount = 1; Mode = config.mode }
         elif config.mode = "fixed-multibit-and" then
             yield { Id = "fixed-multibit-and"; Seed = None; GateCount = 1; Mode = config.mode }

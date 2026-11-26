@@ -10,6 +10,7 @@
     <Compile Include="generated/DotNetParser.fs" />
     <Compile Include="FanOutCases.fs" />
     <Compile Include="MultiBitCases.fs" />
+    <Compile Include="SequentialCases.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 </Project>

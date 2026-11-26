@@ -12,6 +12,9 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'FixedDff')]
     [switch] $FixedDff,
 
+    [Parameter(Mandatory, ParameterSetName = 'FixedDffChain')]
+    [switch] $FixedDffChain,
+
     [Parameter(Mandatory, ParameterSetName = 'FixedMultiBitAnd')]
     [switch] $FixedMultiBitAnd,
 
@@ -72,6 +75,8 @@ if ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
     $config.mode = 'fixed-fan-out'
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedReconvergent') {
     $config.mode = 'fixed-reconvergent'
+} elseif ($PSCmdlet.ParameterSetName -eq 'FixedDffChain') {
+    $config.mode = 'fixed-dff-chain'
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedDff') {
     $config.mode = 'fixed-dff'
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedMultiBitAnd') {
