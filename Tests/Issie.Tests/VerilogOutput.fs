@@ -60,7 +60,7 @@ let private assignRhs (name: string) (v: string) =
 /// Names declared as a port, net or variable, one line at a time.
 /// Only sound for the declaration style this module emits: one name per line.
 let private declaredNames (v: string) =
-    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg)\s+(?:(?:bit|reg)\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
+    Regex.Matches(v, @"(?m)^\s*(?:input|output|inout|wire|reg|bit)\s+(?:(?:bit|reg)\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
     |> Seq.map (fun m -> m.Groups[1].Value)
     |> Set.ofSeq
 
@@ -68,7 +68,7 @@ let private declaredNames (v: string) =
 /// string literals and sized constants, minus the Verilog keywords this module emits.
 let private usedNames (v: string) =
     let keywords =
-        set [ "module"; "endmodule"; "assign"; "always"; "posedge"; "negedge"; "begin"; "end"
+        set [ "module"; "endmodule"; "assign"; "always"; "always_ff"; "posedge"; "negedge"; "begin"; "end"
               "initial"; "if"; "else"; "case"; "endcase"; "default"; "integer"; "for"; "while"
               "input"; "output"; "inout"; "wire"; "reg"; "main" ]
     v
@@ -77,7 +77,7 @@ let private usedNames (v: string) =
     // NAME$o0, and without it the $o0 would be stripped and NAME left looking undeclared
     |> fun s -> Regex.Replace(s, @"(?<![\w$])\$[A-Za-z_]\w*", " ")     // $display, $signed, $time
     |> fun s -> Regex.Replace(s, @"\d+'[hbdoHBDO][\w?]+", " ")         // sized constants
-    |> fun s -> Regex.Replace(s, @"(?m)^\s*(?:input|output|inout|wire|reg)\b[^;]*;", " ")
+    |> fun s -> Regex.Replace(s, @"(?m)^\s*(?:input|output|inout|wire|reg|bit)\b[^;]*;", " ")
     |> fun s -> Regex.Matches(s, @"[A-Za-z_][\w$]*") |> Seq.map (fun m -> m.Value)
     |> Seq.filter (fun n -> not (keywords.Contains n))
     |> Set.ofSeq
@@ -323,7 +323,7 @@ let tests =
                         body.Split '\n'
                         |> Array.map (fun l -> l.Trim())
                         |> Array.filter (fun l ->
-                            l <> "" && not (Regex.IsMatch(l, @"^(module|endmodule|input|output|wire|reg)\b")))
+                            l <> "" && not (Regex.IsMatch(l, @"^(module|endmodule|input|output|wire|reg|bit)\b")))
                     Expect.equal
                         (Array.distinct statements) statements $"{name}: statement written twice"
             }
@@ -551,7 +551,7 @@ let tests =
                         for n in Regex.Matches(m.Groups[1].Value, @"[A-Za-z_][\w$]*") -> n.Value ]
                 let driven =
                     targets @"assign\s+([^=]+)="
-                    @ targets @"always\s*@\(posedge clk\)\s*([^<]+)<="
+                    @ targets @"always(?:_ff)?\s*@\(posedge clk\)\s*([^<]+)<="
                 Expect.equal (List.distinct driven) driven $"a net is driven twice in:\n{body}"
                 let inputs =
                     Regex.Matches(body, @"(?m)^\s*input\s+(?:bit\s+)?(?:\[[^\]]*\]\s*)?([A-Za-z_][\w$]*)")
@@ -560,6 +560,22 @@ let tests =
                 let undriven =
                     Set.difference (Set.difference (declaredNames body) (Set.ofList driven)) inputs
                 Expect.isEmpty undriven $"declared but undriven %A{undriven} in:\n{body}"
+            }
+
+            test "plain DFF synthesis is importable while FPGA and testbench export keep explicit initialization" {
+                let canvas = dutCanvas DFF [ 1 ] [ 1 ]
+                let synthesis = verilogOf Verilog.ForSynthesis Verilog.Release canvas
+                Expect.stringContains synthesis "bit DUT;" "The procedural state is a default-zero bit"
+                Expect.stringContains synthesis "always_ff @(posedge clk) DUT <= I0;" "The importer accepts always_ff"
+                Expect.isFalse (synthesis.Contains "reg DUT") "The importer rejects reg declarations"
+
+                for mode, profile in
+                    [ Verilog.ForFpgaSynthesis, Verilog.Release
+                      Verilog.ForFpgaSynthesis, Verilog.Debug
+                      Verilog.ForSimulation, Verilog.Release ] do
+                    let legacy = verilogOf mode profile canvas
+                    Expect.stringContains legacy "reg DUT = 1'b0;" "Retain explicit state initialization"
+                    Expect.stringContains legacy "always @(posedge clk) DUT <= I0;" "Retain the legacy clock block"
             }
 
             test "simulation output declares a clock and a testbench" {

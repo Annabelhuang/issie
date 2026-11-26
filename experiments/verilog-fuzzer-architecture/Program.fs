@@ -240,9 +240,7 @@ let private runCase injection bitWidth testCase =
             stage <- "original-simulation"
             let original = start "original" canvas
             stage <- "export"
-            source <-
-                if isDff || Option.isSome sequentialDesign then Verilog.getVerilogForRoundTrip original.FastSim
-                else Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
+            source <- Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
             let escaped = source.Replace("\r", "").Replace("\n", "\\n")
             printfn "VERILOG %s %s" testCase.Id escaped
 

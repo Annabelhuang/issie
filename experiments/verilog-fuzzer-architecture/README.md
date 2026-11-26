@@ -54,7 +54,10 @@ Seeded multi-bit chains contain three bitwise gates at width 2 or 3. Each input 
 powershell -NoProfile -ExecutionPolicy Bypass -File $runner -FixedDff
 ```
 
-The DFF case imports its round-trip export directly and records eight samples across four clock edges, starting with Q at tick 0. Its export uses default-zero two-state storage and an `always_ff` block. The legacy synthesis and simulation export entry points retain their syntax.
+The DFF case calls the same Release synthesis exporter as the sheet menu and imports its output directly. It records eight samples across four clock edges, starting with Q at tick 0. The synthesis export uses default-zero two-state storage and an `always_ff` block for plain DFFs. Build and upload, Build and Debug, and simulation export retain their previous DFF syntax and explicit initializer.
+
+
+The standalone synthesis file uses SystemVerilog. For a plain DFF, `bit` supplies the HDL simulation default of zero and `always_ff` is accepted by Issie's importer. The FPGA Build buttons use `ForFpgaSynthesis` to keep the legacy DFF declaration and clock block. In the minimal DFF comparison, Yosys 0.33 rejected both exports at `input bit clk;` with the current `read_verilog` frontend. Diagnostic runs with `read_verilog -sv` synthesized both to the same iCE40 DFF, but only the legacy declaration had an explicit RTL `init` attribute. This comparison did not test programming or hardware power-up.
 
 
 ## Sequential cases
@@ -66,7 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Sequenti
 powershell -NoProfile -ExecutionPolicy Bypass -File $runner -SkipBuild -Sequential -Seed 5000
 ```
 
-The sequential modes use the production round-trip exporter. The runner checks the original and imported driver graphs and records input stimuli, register dependencies, and before/after-edge samples, including tick zero. The reference evaluates all next-state expressions against the same old state before advancing. Random cases use six seeded input patterns. The summary counts timing samples separately from combinational vectors.
+The sequential modes use the same Release synthesis exporter as the sheet menu. The runner checks the original and imported driver graphs and records input stimuli, register dependencies, and before/after-edge samples, including tick zero. The reference evaluates all next-state expressions against the same old state before advancing. Random cases use six seeded input patterns. The summary counts timing samples separately from combinational vectors.
 
 
 ## Independent SystemVerilog comparison on Windows

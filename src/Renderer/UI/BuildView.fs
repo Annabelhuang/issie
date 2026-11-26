@@ -143,7 +143,7 @@ let viewBuild model dispatch =
                             [ 
                                 Button.Color IsSuccess;
                                 Button.Disabled isDisabled
-                                Button.OnClick (fun _ -> dispatch <| ExecFuncInMessage(verilogOutput Verilog.VMode.ForSynthesis Verilog.Release,dispatch));
+                                Button.OnClick (fun _ -> dispatch <| ExecFuncInMessage(verilogOutput Verilog.VMode.ForFpgaSynthesis Verilog.Release,dispatch));
                                 
                             ]
                             [ str "Build and upload" ]
@@ -151,7 +151,7 @@ let viewBuild model dispatch =
                             [ 
                                 Button.Color IsSuccess;
                                 Button.Disabled isDisabled
-                                Button.OnClick (fun _ -> dispatch <| ExecFuncInMessage(verilogOutput Verilog.VMode.ForSynthesis Verilog.Debug, dispatch));
+                                Button.OnClick (fun _ -> dispatch <| ExecFuncInMessage(verilogOutput Verilog.VMode.ForFpgaSynthesis Verilog.Debug, dispatch));
                             ]
                             [ str "Build and Debug" ]
 

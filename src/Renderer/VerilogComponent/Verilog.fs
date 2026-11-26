@@ -10,7 +10,7 @@ open FastRun
 open Helpers
 open NumberHelpers
 
-type VMode = ForSynthesis | ForSimulation
+type VMode = ForSynthesis | ForFpgaSynthesis | ForSimulation
 type CompilationProfile = Release | Debug
 
 /// longest identifier this module will emit. Verilog itself allows more, but short names keep
@@ -347,7 +347,7 @@ let getZeros width =
     | _ -> $"{width}'h0"
 
 /// what verilog declaration should the output signal have?
-let private fastOutputDefinition roundTripDff (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
+let private fastOutputDefinition compatibleDff (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
     let (OutputPortNumber n) = opn
     let name = fc.VerilogOutputName[n]
     let vDef = getVPortOutWithSlice fc opn
@@ -356,13 +356,13 @@ let private fastOutputDefinition roundTripDff (vType:VMode) (fc: FastComponent) 
     | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
     // A two-state SystemVerilog bit defaults to zero. An explicit declaration
     // assignment would be treated as a continuous driver by Issie's importer.
-    | DFF, _ when roundTripDff -> $"bit {vDef.TrimStart()};\n"
+    | DFF, _ when compatibleDff -> $"bit {vDef.TrimStart()};\n"
     | DFF, _
     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
     | Input _, _ -> failwithf "Legacy Input component types should never occur"
     | Input1 (n, _), [] ->
         match vType with 
-        | ForSynthesis -> $"input bit {vDef.TrimStart()};\n"
+        | ForSynthesis | ForFpgaSynthesis -> $"input bit {vDef.TrimStart()};\n"
         | ForSimulation -> $"reg {vDef} = {getZeros n};\n"
     | Register n, _
     | RegisterE n, _ 
@@ -373,7 +373,7 @@ let private fastOutputDefinition roundTripDff (vType:VMode) (fc: FastComponent) 
     | _ -> $"wire {vDef};\n"
 
 /// Translates from a component to its Verilog description
-let private getVerilogComponent roundTripDff (fs: FastSimulation) (fc: FastComponent) =
+let private getVerilogComponent compatibleDff (fs: FastSimulation) (fc: FastComponent) =
     let ins i = getVPortInput fs fc (InputPortNumber i)
     let outs i = getVPortOut fc (OutputPortNumber i)
     let name = fc.VerilogComponentName
@@ -415,7 +415,7 @@ let private getVerilogComponent roundTripDff (fs: FastSimulation) (fc: FastCompo
     | CounterNoEnable _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : (%s{outs 0}+1'b1) ;\n"
     | CounterNoLoad _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0} ? (%s{outs 0}+1'b1) : %s{outs 0};\n"
     | CounterNoEnableLoad _ -> $"always @(posedge clk) %s{outs 0} <= (%s{outs 0}+1'b1) ;\n"
-    | DFF when roundTripDff -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
+    | DFF when compatibleDff -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | DFF
     | Register _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | Constant1 (w, c,_) 
@@ -585,9 +585,9 @@ let private getVerilogComponent roundTripDff (fs: FastSimulation) (fc: FastCompo
 let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulation) =
     let extraPorts, extraDeclarations =
         match vType, profile with
-        | ForSynthesis, Release when not (Array.isEmpty fs.FClockedComps) ->
+        | (ForSynthesis | ForFpgaSynthesis), Release when not (Array.isEmpty fs.FClockedComps) ->
             [| "clk" |], "input bit clk;"
-        | ForSynthesis, Debug ->
+        | (ForSynthesis | ForFpgaSynthesis), Debug ->
             [| "debug_clk"; "RS232_Rx_TTL"; "RS232_Tx_TTL" |],
             "input bit debug_clk;\ninput bit RS232_Rx_TTL;\noutput bit RS232_Tx_TTL;"
         | _ -> [||], ""
@@ -600,7 +600,7 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
             match fc.FType, fc.AccessPath with
             | Output _, [] -> // NB - inputs are assigned zero in synthesis and not included in module header
                 [| fc.VerilogOutputName[0] |]
-            | Input1 _, [] |Input _, [] when vType = ForSynthesis -> [| fc.VerilogOutputName[0] |]
+            | Input1 _, [] |Input _, [] when vType <> ForSimulation -> [| fc.VerilogOutputName[0] |]
             | _ -> [||])
     |> Array.append extraPorts
     |> String.concat ",\n\t"
@@ -611,26 +611,26 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
     |> fun s -> [| s |]
 
 /// return the wire and reg definitions needed to make the verilog design work.
-let private getMainSignalDefinitions roundTripDff (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
+let private getMainSignalDefinitions compatibleDff (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
     fs.FCompsByIndex
     |> Array.filter (fun fc -> fc.Active)
     |> Array.collect
         (fun fc ->
             fc.Outputs
-            |> Array.mapi (fun i _ -> fastOutputDefinition roundTripDff vType fc (OutputPortNumber i)))
+            |> Array.mapi (fun i _ -> fastOutputDefinition compatibleDff vType fc (OutputPortNumber i)))
     |> Array.sort
     |> Array.append (match (vType, profile) with
                      | (ForSimulation, _) -> [| "reg clk;\n" |]
-                     | (ForSynthesis, Release) -> [||]
-                     | (ForSynthesis, Debug) -> [| "wire clk;\n" |])
+                     | (ForSynthesis | ForFpgaSynthesis), Release -> [||]
+                     | (ForSynthesis | ForFpgaSynthesis), Debug -> [| "wire clk;\n" |])
 
 /// get the verilog statements output from each component
 /// NB a hybrid component (AsyncRAM1) is in both FClockedComps and FOrderedComps, since it has both
 /// clocked and combinational behaviour. Its Verilog describes the whole component, so it must be
 /// written once: activeComps drops the hybrid copy from the combinational half.
-let private getMainHardware roundTripDff (fs: FastSimulation) =
+let private getMainHardware compatibleDff (fs: FastSimulation) =
     activeComps fs
-    |> Array.map (getVerilogComponent roundTripDff fs)
+    |> Array.map (getVerilogComponent compatibleDff fs)
 
 /// make a simple testbench which displays module outputs for the first 30 clock cycles
 let getInitialSimulationBlock (vType:VMode) (fs: FastSimulation) =
@@ -677,7 +677,7 @@ let getInitialSimulationBlock (vType:VMode) (fs: FastSimulation) =
 
     let outVars = String.concat "," outVars
     match vType with
-    | ForSynthesis -> [||]
+    | ForSynthesis | ForFpgaSynthesis -> [||]
     | ForSimulation ->
         [| $"""
             initial
@@ -801,28 +801,23 @@ end
 """ |]
 
 /// Outputs a string which contains a single verilog file with the hardware in verilog form.
+/// FPGA builds keep the legacy DFF syntax and explicit initialization.
 /// The top-level simulation moudle is called main - other modules may be included for RAM & ROM
 /// this can be called any time after after buildFastSimulation has created the initial FastSimulation
 /// data structure.
 /// To simulate this you would need to set up clk as a clock input, and provide stimulus for other inputs if
 /// there are any.
-let private emitVerilog roundTripDff (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
+let getVerilog (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
+    let compatibleDff = vType = ForSynthesis && profile = Release
     // make sure we have Ok names to use for output
     writeVerilogNames fs
 
     [| getInstantiatedModules profile fs
        getMainHeader vType profile fs
-       getMainSignalDefinitions roundTripDff vType profile fs
-       getMainHardware roundTripDff fs
+       getMainSignalDefinitions compatibleDff vType profile fs
+       getMainHardware compatibleDff fs
        getInitialSimulationBlock vType fs
        getDebugController profile fs
        [| "endmodule\n" |] |]
     |> Array.map (String.concat "")
     |> String.concat "\n"
-
-let getVerilog (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
-    emitVerilog false vType fs profile
-
-/// Release synthesis text for Issie's Verilog importer, with compatible syntax for plain DFFs.
-let getVerilogForRoundTrip (fs: FastSimulation) =
-    emitVerilog true ForSynthesis fs Release
