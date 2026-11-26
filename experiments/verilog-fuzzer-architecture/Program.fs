@@ -173,6 +173,7 @@ let private runCase injection bitWidth testCase =
     let sequentialDesign =
         match testCase.Mode with
         | "fixed-dff-chain" -> Some SequentialCases.chain
+        | "fixed-comb-dff" -> Some SequentialCases.combDff
         | _ -> None
     let sequentialSamples = ResizeArray<SequentialCases.Sample>()
     let mutable sequentialWiring: obj = null
@@ -194,7 +195,8 @@ let private runCase injection bitWidth testCase =
         try
             let canvas =
                 match testCase.Mode, testCase.Seed with
-                | "fixed-dff-chain", _ -> SequentialCases.canvas SequentialCases.chain
+                | "fixed-dff-chain", _
+                | "fixed-comb-dff", _ -> SequentialCases.canvas (Option.get sequentialDesign)
                 | "fixed-dff", _ -> fixedDffCanvas ()
                 | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
                 | "seeded-multibit", Some seed ->
@@ -447,7 +449,9 @@ let private runCase injection bitWidth testCase =
 
 let private cases config =
     seq {
-        if config.mode = "fixed-dff-chain" then
+        if config.mode = "fixed-comb-dff" then
+            yield { Id = "fixed-comb-dff"; Seed = None; GateCount = 2; Mode = config.mode }
+        elif config.mode = "fixed-dff-chain" then
             yield { Id = "fixed-dff-chain"; Seed = None; GateCount = 2; Mode = config.mode }
         elif config.mode = "fixed-dff" then
             yield { Id = "fixed-dff"; Seed = None; GateCount = 1; Mode = config.mode }

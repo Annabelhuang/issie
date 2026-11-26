@@ -22,6 +22,11 @@ let chain =
       Registers = ["Q1", Input "D"; "Q2", State "Q1"]
       Stimuli = [[1]; [0]; [1]] }
 
+let combDff =
+    { Inputs = ["A"; "B"]
+      Registers = ["Q", Binary(Xor, Input "A", Input "B")]
+      Stimuli = [[0; 1]; [1; 1]; [1; 0]] }
+
 let canvas design : CanvasState =
     let mutable id = 0
     let part inputs outputs kind label =
