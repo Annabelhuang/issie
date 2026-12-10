@@ -12,6 +12,7 @@
     <Compile Include="MultiBitCases.fs" />
     <Compile Include="SequentialCases.fs" />
     <Compile Include="ComponentCoverage.fs" />
+    <Compile Include="RandomCircuit.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 </Project>

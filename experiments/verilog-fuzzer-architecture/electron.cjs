@@ -20,6 +20,17 @@ function readOptions() {
     throw new Error('Fault injection requires reconvergent seed 5006 with 6 gates');
   }
   if (mode === 'baseline') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 0, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
+  if (mode === 'random') {
+    const { sizePolicy, stopPercent, inputCount, weights } = JSON.parse(raw);
+    if (!isInt32(firstSeed) || !isInt32(lastSeed) || firstSeed > lastSeed ||
+        !Number.isInteger(gateCount) || gateCount < 1 || gateCount > 10 ||
+        !['uniform', 'stop', 'fixed'].includes(sizePolicy) ||
+        !Number.isInteger(stopPercent) || stopPercent < 1 || stopPercent > 100 ||
+        !Number.isInteger(inputCount) || inputCount < 1 || inputCount > 6 ||
+        !Array.isArray(weights) || weights.length !== 6 || !weights.some(w => w > 0) ||
+        !weights.every(w => Number.isInteger(w) && w >= 0 && w <= 1000)) throw new Error('Invalid random circuit parameters');
+    return { mode, firstSeed, lastSeed, gateCount, bitWidth, timeoutMs, injectOutputMismatch, injectParseError, sizePolicy, stopPercent, inputCount, weights };
+  }
   if (mode === 'fixed-fan-out') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 3, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-dff-chain' || mode === 'fixed-comb-dff') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 2, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-dff' || mode === 'tied-and') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 1, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
@@ -63,6 +74,7 @@ function run(config) {
   let window;
   let passed = 0;
   let failed = 0;
+  const failuresByStage = {};
   let vectors = 0;
   let casesWithFanOut = 0;
   let casesWithReconvergence = 0;
@@ -80,7 +92,7 @@ function run(config) {
       config, includesFixedAnd, total, completed: passed + failed, passed, failed, vectors, casesWithFanOut,
       casesWithReconvergence, constantOutputCases, timingSamples, casesWithRegisterDependency, casesWithSequentialOutputChange,
       executionMs, wallMs: performance.now() - launch,
-      status: runtimeError ? 'runtime-error' : failed ? 'failed' : 'passed', runtimeError,
+      status: runtimeError ? 'runtime-error' : failed ? 'failed' : 'passed', runtimeError, failuresByStage,
     };
     let code = runtimeError || failed ? 1 : 0;
     try {
@@ -124,7 +136,10 @@ function run(config) {
           }
           fs.appendFileSync(casesFile, JSON.stringify(result) + '\n');
           if (result.passed) passed++;
-          else failed++;
+          else {
+            failed++;
+            failuresByStage[result.stage] = (failuresByStage[result.stage] || 0) + 1;
+          }
           vectors += result.vectors;
           if (result.fanOut.length > 0) casesWithFanOut++;
           if (result.reconvergence !== null) casesWithReconvergence++;
@@ -155,7 +170,7 @@ function run(config) {
 }
 
 try {
-  run(readOptions());
+  run({ sizePolicy: 'stop', stopPercent: 25, inputCount: 2, weights: [1,1,1,1,1,1], ...readOptions() });
 } catch (error) {
   console.error(`Fuzzer startup error: ${error.stack || error}`);
   app.exit(1);

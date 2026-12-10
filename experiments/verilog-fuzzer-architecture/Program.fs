@@ -61,6 +61,10 @@ type private RunConfig =
       lastSeed: int
       gateCount: int
       bitWidth: int
+      sizePolicy: string
+      stopPercent: int
+      inputCount: int
+      weights: int array
       injectOutputMismatch: bool
       injectParseError: bool }
 
@@ -75,6 +79,7 @@ let private stringify (_: obj) : string = jsNative
 let private config () =
     let baseline =
         { mode = "baseline"; firstSeed = 0; lastSeed = 0; gateCount = 0; bitWidth = 1
+          sizePolicy = "stop"; stopPercent = 25; inputCount = 2; weights = [|1;1;1;1;1;1|]
           injectOutputMismatch = false; injectParseError = false }
 #if FABLE_COMPILER
     match readRendererConfig () with
@@ -159,7 +164,9 @@ let private replaceG6Assignment replacement (source: string) =
         String.concat "\n" lines
     | _ -> failwithf "Expected exactly one '%s' assignment, found %d" expected matches.Length
 
-let private runCase injection bitWidth testCase =
+let private runCase injection (config: RunConfig) testCase =
+    let bitWidth = config.bitWidth
+    let mutable randomDesign = None
     let mutable stage = "generation"
     let mutable source = null
     let mutable fpgaSource = null
@@ -200,6 +207,14 @@ let private runCase injection bitWidth testCase =
         try
             let canvas =
                 match testCase.Mode, testCase.Seed with
+                | "random", Some seed ->
+                    let design = RandomCircuit.generate seed testCase.GateCount config.sizePolicy config.stopPercent config.inputCount config.weights
+                    randomDesign <- Some design
+                    let generated = RandomCircuit.canvas design
+                    stage <- "legality"
+                    match CanvasStateAnalyser.analyseState generated [] |> fst with
+                    | Some error -> failwithf "%A" error.ErrType
+                    | None -> generated
                 | "fixed-dff-chain", _
                 | "fixed-comb-dff", _
                 | "seeded-sequential", Some _ -> SequentialCases.canvas (Option.get sequentialDesign)
@@ -377,6 +392,7 @@ let private runCase injection bitWidth testCase =
 
                     let expected =
                         match testCase.Mode with
+                        | "random" -> Some (RandomCircuit.expected (Option.get randomDesign) vector)
                         | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
                         | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
                         | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
@@ -389,7 +405,7 @@ let private runCase injection bitWidth testCase =
                                original = string before["Y"]
                                imported = string after["Y"]
                                expected = string (Map.find "Y" (Option.get expected)) |} :: spotChecks
-                    if isMultiBitAnd || testCase.Id = "fixed-and" then
+                    if isMultiBitAnd || testCase.Id = "fixed-and" || randomDesign.IsSome then
                         vectorSamples.Add
                             {| inputs = namedValues vector
                                outputs = (Option.get expected) |> Map.toArray |> Array.map (fun (port, value) ->
@@ -448,7 +464,10 @@ let private runCase injection bitWidth testCase =
     let result =
         {| id = testCase.Id
            seed = seed
-           gateCount = sequentialDesign |> Option.map SequentialCases.gateCount |> Option.defaultValue testCase.GateCount
+           gateCount = randomDesign |> Option.map (fun d -> d.nodes.Length)
+                       |> Option.defaultValue (sequentialDesign |> Option.map SequentialCases.gateCount |> Option.defaultValue testCase.GateCount)
+           design = randomDesign |> Option.map box |> Option.toObj
+           structure = randomDesign |> Option.map (RandomCircuit.structure >> box) |> Option.toObj
            registerCount = sequentialDesign |> Option.map (fun design -> design.Registers.Length) |> Option.defaultValue (if isDff then 1 else 0)
            registerDependency = not (isNull sequentialWiring) && (sequentialDesign |> Option.exists SequentialCases.hasRegisterDependency)
            sequentialStimuli =
@@ -523,7 +542,7 @@ let main _ =
         elif runConfig.injectOutputMismatch then Some ("G6-xor-to-or", "assign G6 = G4 | G5;")
         else None
     for testCase in cases runConfig do
-        let success, compared = runCase injection runConfig.bitWidth testCase
+        let success, compared = runCase injection runConfig testCase
         total <- total + 1L
         if success then passed <- passed + 1L
         vectors <- vectors + int64 compared

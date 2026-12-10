@@ -1,4 +1,4 @@
-﻿module Verilog
+module Verilog
 
 open CommonTypes
 open SimGraphTypes
@@ -347,7 +347,7 @@ let getZeros width =
     | _ -> $"{width}'h0"
 
 /// what verilog declaration should the output signal have?
-let private fastOutputDefinition compatibleDff (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
+let private fastOutputDefinition importableRelease (vType:VMode) (fc: FastComponent) (opn: OutputPortNumber) =
     let (OutputPortNumber n) = opn
     let name = fc.VerilogOutputName[n]
     let vDef = getVPortOutWithSlice fc opn
@@ -356,7 +356,7 @@ let private fastOutputDefinition compatibleDff (vType:VMode) (fc: FastComponent)
     | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
     // A two-state SystemVerilog bit defaults to zero. An explicit declaration
     // assignment would be treated as a continuous driver by Issie's importer.
-    | DFF, _ when compatibleDff -> $"bit {vDef.TrimStart()};\n"
+    | DFF, _ when importableRelease -> $"bit {vDef.TrimStart()};\n"
     | DFF, _
     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
     | Input _, _ -> failwithf "Legacy Input component types should never occur"
@@ -373,7 +373,7 @@ let private fastOutputDefinition compatibleDff (vType:VMode) (fc: FastComponent)
     | _ -> $"wire {vDef};\n"
 
 /// Translates from a component to its Verilog description
-let private getVerilogComponent compatibleDff (fs: FastSimulation) (fc: FastComponent) =
+let private getVerilogComponent importableRelease (fs: FastSimulation) (fc: FastComponent) =
     let ins i = getVPortInput fs fc (InputPortNumber i)
     let outs i = getVPortOut fc (OutputPortNumber i)
     let name = fc.VerilogComponentName
@@ -415,7 +415,7 @@ let private getVerilogComponent compatibleDff (fs: FastSimulation) (fc: FastComp
     | CounterNoEnable _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : (%s{outs 0}+1'b1) ;\n"
     | CounterNoLoad _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0} ? (%s{outs 0}+1'b1) : %s{outs 0};\n"
     | CounterNoEnableLoad _ -> $"always @(posedge clk) %s{outs 0} <= (%s{outs 0}+1'b1) ;\n"
-    | DFF when compatibleDff -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
+    | DFF when importableRelease -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | DFF
     | Register _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | Constant1 (w, c,_) 
@@ -451,6 +451,10 @@ let private getVerilogComponent compatibleDff (fs: FastSimulation) (fc: FastComp
         + $"assign %s{outs 5} = (%s{ins 1} == 3'b101) ? %s{ins 0} : {makeBits w (bigint 0)};\n"
         + $"assign %s{outs 6} = (%s{ins 1} == 3'b110) ? %s{ins 0} : {makeBits w (bigint 0)};\n"
         + $"assign %s{outs 7} = (%s{ins 1} == 3'b111) ? %s{ins 0} : {makeBits w (bigint 0)};\n"
+    | NbitsAdder 1 when importableRelease ->
+        let cin, a, b = ins 0, ins 1, ins 2
+        $"assign {outs 0} = {a} ^ {b} ^ {cin};\n"
+        + $"assign {outs 1} = ({a} & {b}) | ({cin} & ({a} ^ {b}));\n"
     | NbitsAdder n ->
         let cin = ins 0
         let a = ins 1
@@ -611,13 +615,13 @@ let getMainHeader (vType:VMode) (profile: CompilationProfile) (fs: FastSimulatio
     |> fun s -> [| s |]
 
 /// return the wire and reg definitions needed to make the verilog design work.
-let private getMainSignalDefinitions compatibleDff (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
+let private getMainSignalDefinitions importableRelease (vType: VMode) (profile: CompilationProfile) (fs: FastSimulation) =
     fs.FCompsByIndex
     |> Array.filter (fun fc -> fc.Active)
     |> Array.collect
         (fun fc ->
             fc.Outputs
-            |> Array.mapi (fun i _ -> fastOutputDefinition compatibleDff vType fc (OutputPortNumber i)))
+            |> Array.mapi (fun i _ -> fastOutputDefinition importableRelease vType fc (OutputPortNumber i)))
     |> Array.sort
     |> Array.append (match (vType, profile) with
                      | (ForSimulation, _) -> [| "reg clk;\n" |]
@@ -628,9 +632,9 @@ let private getMainSignalDefinitions compatibleDff (vType: VMode) (profile: Comp
 /// NB a hybrid component (AsyncRAM1) is in both FClockedComps and FOrderedComps, since it has both
 /// clocked and combinational behaviour. Its Verilog describes the whole component, so it must be
 /// written once: activeComps drops the hybrid copy from the combinational half.
-let private getMainHardware compatibleDff (fs: FastSimulation) =
+let private getMainHardware importableRelease (fs: FastSimulation) =
     activeComps fs
-    |> Array.map (getVerilogComponent compatibleDff fs)
+    |> Array.map (getVerilogComponent importableRelease fs)
 
 /// make a simple testbench which displays module outputs for the first 30 clock cycles
 let getInitialSimulationBlock (vType:VMode) (fs: FastSimulation) =
@@ -808,14 +812,14 @@ end
 /// To simulate this you would need to set up clk as a clock input, and provide stimulus for other inputs if
 /// there are any.
 let getVerilog (vType: VMode) (fs: FastSimulation) (profile: CompilationProfile) =
-    let compatibleDff = vType = ForSynthesis && profile = Release
+    let importableRelease = vType = ForSynthesis && profile = Release
     // make sure we have Ok names to use for output
     writeVerilogNames fs
 
     [| getInstantiatedModules profile fs
        getMainHeader vType profile fs
-       getMainSignalDefinitions compatibleDff vType profile fs
-       getMainHardware compatibleDff fs
+       getMainSignalDefinitions importableRelease vType profile fs
+       getMainHardware importableRelease fs
        getInitialSimulationBlock vType fs
        getDebugController profile fs
        [| "endmodule\n" |] |]

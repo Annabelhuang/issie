@@ -59,6 +59,18 @@ param(
 
     [Parameter(ParameterSetName = 'Single')]
     [Parameter(ParameterSetName = 'Range')]
+    [switch] $RandomCircuit,
+
+    [ValidateSet('uniform','stop','fixed')]
+    [string] $SizePolicy = 'stop',
+    [ValidateRange(1,100)]
+    [int] $StopPercent = 25,
+    [ValidateRange(1,6)]
+    [int] $InputCount = 2,
+    [string] $Weights = '1,1,1,1,1,1',
+
+    [Parameter(ParameterSetName = 'Single')]
+    [Parameter(ParameterSetName = 'Range')]
     [ValidateSet(2, 3)]
     [int] $BitWidth,
 
@@ -105,7 +117,13 @@ if ($TiedAnd) {
     if (($FanOut -and $Reconvergent) -or ($MultiBit -and ($FanOut -or $Reconvergent))) {
         throw 'Choose at most one of -FanOut, -Reconvergent and -MultiBit.'
     }
-    if ($Sequential) {
+    if ($RandomCircuit) {
+        if ($MultiBit -or $FanOut -or $Reconvergent -or $PSBoundParameters.ContainsKey('BitWidth')) {
+            throw 'RandomCircuit requires a separate generation mode.'
+        }
+        $config += @{sizePolicy = $SizePolicy; stopPercent = $StopPercent; inputCount = $InputCount; weights = [int[]]($Weights.Split(','))}
+        $config.mode = 'random'
+    } elseif ($Sequential) {
         $config.mode = 'seeded-sequential'
     } elseif ($MultiBit) {
         if ($BitWidth -notin 2, 3 -or $GateCount -ne 3) {
