@@ -27,6 +27,7 @@ param(
     [Parameter(Mandatory, ParameterSetName = 'SequentialSingle')]
     [Parameter(Mandatory, ParameterSetName = 'SequentialRange')]
     [switch] $Sequential,
+    [switch] $RegisterPair,
 
     [Parameter(Mandatory, ParameterSetName = 'SequentialSingle')]
     [Parameter(Mandatory, ParameterSetName = 'Single')]
@@ -124,7 +125,7 @@ if ($TiedAnd) {
         $config += @{sizePolicy = $SizePolicy; stopPercent = $StopPercent; inputCount = $InputCount; weights = [int[]]($Weights.Split(','))}
         $config.mode = 'random'
     } elseif ($Sequential) {
-        $config.mode = 'seeded-sequential'
+        $config.mode = if ($RegisterPair) { 'register-pair' } else { 'seeded-sequential' }
     } elseif ($MultiBit) {
         if ($BitWidth -notin 2, 3 -or $GateCount -ne 3) {
             throw '-MultiBit requires -BitWidth 2 or 3 and -GateCount 3.'

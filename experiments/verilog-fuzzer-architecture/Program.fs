@@ -182,6 +182,7 @@ let private runCase injection (config: RunConfig) testCase =
     let mutable outputVaries: obj = null
     let sequentialDesign =
         match testCase.Mode with
+        | "register-pair" -> testCase.Seed |> Option.map SequentialCases.registerPair
         | "fixed-dff-chain" -> Some SequentialCases.chain
         | "fixed-comb-dff" -> Some SequentialCases.combDff
         | "seeded-sequential" -> testCase.Seed |> Option.map SequentialCases.generate
@@ -216,6 +217,7 @@ let private runCase injection (config: RunConfig) testCase =
                     | Some error -> failwithf "%A" error.ErrType
                     | None -> generated
                 | "fixed-dff-chain", _
+                | "register-pair", Some _
                 | "fixed-comb-dff", _
                 | "seeded-sequential", Some _ -> SequentialCases.canvas (Option.get sequentialDesign)
                 | "fixed-dff", _ -> fixedDffCanvas ()
@@ -343,8 +345,9 @@ let private runCase injection (config: RunConfig) testCase =
                 let expectedOutputs = design.Registers |> List.map (fun (name, _) -> name, 1) |> List.sort
                 if inputs <> expectedInputs || outputs <> expectedOutputs then
                     failwithf "Unexpected sequential ports: %A / %A" inputs outputs
-                sequentialWiring <- box {| original = SequentialCases.inspect design original
-                                           imported = SequentialCases.inspect design imported |}
+                if not design.RegisterPair then
+                    sequentialWiring <- box {| original = SequentialCases.inspect design original
+                                               imported = SequentialCases.inspect design imported |}
                 stage <- "timing-comparison"
                 SequentialCases.checkTiming design original imported (fun sample ->
                     sequentialSamples.Add sample
@@ -475,6 +478,13 @@ let private runCase injection (config: RunConfig) testCase =
                    design.Stimuli |> List.map (fun values ->
                        List.zip design.Inputs values |> List.map (fun (port, value) -> {| port = port; value = value |}) |> List.toArray)
                    |> List.toArray) |> Option.defaultValue [||]
+           registerTransitions =
+               sequentialSamples.ToArray() |> Array.chunkBySize 2 |> Array.choose (fun pair ->
+                   if testCase.Mode <> "register-pair" || pair.Length <> 2 then None
+                   else
+                       let q (s: SequentialCases.Sample) = (s.outputs |> Array.find (fun x -> x.port = "QE")).original
+                       let pin name = (pair[0].inputs |> Array.find (fun x -> x.port = name)).value
+                       Some {| oldQ = q pair[0]; en = pin "EN"; d = pin "D"; newQ = q pair[1] |})
            sequentialOutputChanged =
                passed && (sequentialSamples |> Seq.exists (fun sample -> sample.outputs |> Array.exists (fun output -> output.original <> 0)))
            bitWidth = bitWidth

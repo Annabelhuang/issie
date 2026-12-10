@@ -45,7 +45,7 @@ function readOptions() {
   if (mode === 'seeded-multibit' && (![2, 3].includes(bitWidth) || gateCount !== 3)) {
     throw new Error('MultiBit requires a width of 2 or 3 and exactly 3 gates');
   }
-  if (mode === 'seeded-sequential' && isInt32(firstSeed) && isInt32(lastSeed) && firstSeed <= lastSeed) {
+  if (['seeded-sequential','register-pair'].includes(mode) && isInt32(firstSeed) && isInt32(lastSeed) && firstSeed <= lastSeed) {
     return { mode, firstSeed, lastSeed, gateCount: 0, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   }
   if (!['seeded', 'seeded-fan-out', 'seeded-reconvergent', 'seeded-multibit'].includes(mode) || !isInt32(firstSeed) || !isInt32(lastSeed) || firstSeed > lastSeed ||

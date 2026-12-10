@@ -14,16 +14,17 @@ type Signal =
 
 type Design =
     { Inputs: string list
+      RegisterPair: bool
       Registers: (string * Signal) list
       Stimuli: int list list }
 
 let chain =
-    { Inputs = ["D"]
+    { Inputs = ["D"]; RegisterPair = false
       Registers = ["Q1", Input "D"; "Q2", State "Q1"]
       Stimuli = [[1]; [0]; [1]] }
 
 let combDff =
-    { Inputs = ["A"; "B"]
+    { Inputs = ["A"; "B"]; RegisterPair = false
       Registers = ["Q", Binary(Xor, Input "A", Input "B")]
       Stimuli = [[0; 1]; [1; 1]; [1; 0]] }
 
@@ -42,7 +43,7 @@ let generate seed =
                 | 1 -> Binary(operation (), previous, Input "A")
                 | _ -> Binary(operation (), previous, Input "B")
             [first; "Q2", rhs]
-    { Inputs = ["A"; "B"]
+    { Inputs = ["A"; "B"]; RegisterPair = false
       Registers = registers
       Stimuli = [for _ in 1 .. 6 -> [random.Next(2); random.Next(2)]] }
 
@@ -51,6 +52,12 @@ let gateCount design =
         | Binary (_, a, b) -> 1 + count a + count b
         | _ -> 0
     design.Registers.Length + (design.Registers |> List.sumBy (snd >> count))
+
+let registerPair seed =
+    let rng = System.Random(seed)
+    { Inputs = ["D"; "EN"]; RegisterPair = true
+      Registers = ["Q", Input "D"; "QE", Input "D"]
+      Stimuli = [[1;0]; [1;1]; [0;0]; [0;1]] @ [for _ in 1..6 -> [rng.Next(2); rng.Next(2)]] }
 
 let hasRegisterDependency design =
     let rec depends = function
@@ -67,7 +74,12 @@ let canvas design : CanvasState =
     let inputs = design.Inputs |> List.map (fun label -> label, part 0 1 (Input1(1, None)) label) |> Map.ofList
     let states =
         design.Registers
-        |> List.map (fun (label, _) -> label, part 1 1 DFF ("STATE_" + label))
+        |> List.map (fun (label, _) ->
+            let kind, ins =
+                if design.RegisterPair && label = "QE" then RegisterE 1, 2
+                elif design.RegisterPair then Register 1, 1
+                else DFF, 1
+            label, part ins 1 kind ("STATE_" + label))
         |> Map.ofList
     let rec buildSignal = function
         | Input label -> inputs[label], [], []
@@ -86,7 +98,8 @@ let canvas design : CanvasState =
         design.Registers |> List.map (fun (name, signal) ->
             let source, gates, wires = buildSignal signal
             let output = part 1 0 (Output 1) name
-            output :: gates, wires @ [conn source 0 states[name] 0; conn states[name] 0 output 0])
+            let en = if design.RegisterPair && name = "QE" then [conn inputs["EN"] 0 states[name] 1] else []
+            output :: gates, en @ wires @ [conn source 0 states[name] 0; conn states[name] 0 output 0])
     let components = (Map.toList inputs |> List.map snd) @ (Map.toList states |> List.map snd) @ List.collect fst extras
     let connections =
         extras |> List.collect snd |> List.mapi (fun index wire -> { wire with Id = ConnectionId(index + 1) })
@@ -196,7 +209,8 @@ let checkTiming design (original: SimulationData) (imported: SimulationData) rec
         let cycle = tick + 1
         simulations |> List.iter (drive tick inputs)
         sample cycle tick "before-edge" inputs states
-        let next = design.Registers |> List.map (fun (name, expression) -> name, evaluate expression) |> Map.ofList
+        let next = design.Registers |> List.map (fun (name, expression) ->
+            name, if design.RegisterPair && name = "QE" && inputs["EN"] = 0 then states[name] else evaluate expression) |> Map.ofList
         simulations |> List.iter (advance cycle)
         sample cycle cycle "after-edge" inputs next
         states <- next

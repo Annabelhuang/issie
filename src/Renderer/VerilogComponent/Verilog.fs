@@ -356,7 +356,7 @@ let private fastOutputDefinition importableRelease (vType:VMode) (fc: FastCompon
     | Output n, [] -> $"output bit {vDef.TrimStart()};\n"
     // A two-state SystemVerilog bit defaults to zero. An explicit declaration
     // assignment would be treated as a continuous driver by Issie's importer.
-    | DFF, _ when importableRelease -> $"bit {vDef.TrimStart()};\n"
+    | (DFF | Register 1 | RegisterE 1), _ when importableRelease -> $"bit {vDef.TrimStart()};\n"
     | DFF, _
     | DFFE, _ -> $"reg {vDef} = 1'b0;\n"
     | Input _, _ -> failwithf "Legacy Input component types should never occur"
@@ -409,13 +409,15 @@ let private getVerilogComponent importableRelease (fs: FastSimulation) (fc: Fast
 
     | Not -> sprintf "assign %s = ~ %s;\n" (outs 0) (ins 0)
     | GateN (gateType, n) -> sprintf "assign %s = %s;\n" (outs 0) (getVerilogNInputBinaryOp fc.FType ins)
+    | RegisterE 1 when importableRelease ->
+        $"always_ff @(posedge clk) {outs 0} <= {ins 1} ? {ins 0} : {outs 0};\n"
     | DFFE
     | RegisterE _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : %s{outs 0};\n"
     | Counter _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 2} ? (%s{ins 1} ? %s{ins 0} : (%s{outs 0}+1'b1)) : %s{outs 0};\n"
     | CounterNoEnable _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 1} ? %s{ins 0} : (%s{outs 0}+1'b1) ;\n"
     | CounterNoLoad _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0} ? (%s{outs 0}+1'b1) : %s{outs 0};\n"
     | CounterNoEnableLoad _ -> $"always @(posedge clk) %s{outs 0} <= (%s{outs 0}+1'b1) ;\n"
-    | DFF when importableRelease -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
+    | DFF | Register 1 when importableRelease -> $"always_ff @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | DFF
     | Register _ -> $"always @(posedge clk) %s{outs 0} <= %s{ins 0};\n"
     | Constant1 (w, c,_) 
