@@ -85,7 +85,7 @@ function compare(frames, stdout, width) {
 }
 
 function crossCheck(selection, run, directory) {
-  const [id, width, clocked] = selection;
+  const [id, presetWidth, presetClocked] = selection;
   fs.mkdirSync(directory);
   const commands = [];
   let stage = 'electron-results';
@@ -94,8 +94,11 @@ function crossCheck(selection, run, directory) {
     const row = fs.readFileSync(path.join(input, 'cases.jsonl'), 'utf8').trim().split(/\r?\n/)
       .map(line => JSON.parse(line)).find(result => result.id === id);
     if (!row?.passed || row.variantVerilogFile) throw new Error('Missing successful direct round-trip case ' + id);
+    const width = presetWidth ?? row.bitWidth;
+    const clocked = presetClocked ?? Boolean(row.timingSamples?.length);
     const frames = samples(row, clocked);
-    if (frames.length !== (clocked ? (id === 'fixed-dff' ? 8 : 6) : (1 << (2 * width)))) {
+    if (!frames.length || frames.length !== (presetWidth == null ? (clocked ? row.timingSamples.length : row.vectors) :
+        (clocked ? (id === 'fixed-dff' ? 8 : 6) : (1 << (2 * width))))) {
       throw new Error('Unexpected sample count: ' + frames.length);
     }
     const hdl = path.join(directory, 'original.v');
@@ -120,14 +123,17 @@ function crossCheck(selection, run, directory) {
 }
 
 function main(args) {
-  if (![2, 4].includes(args.length) || args.some(arg => !/^run-[a-zA-Z0-9]+$/.test(arg))) {
+  const selected = args[0] === '--cases';
+  const jobs = selected ? args.slice(2).map(id => [args[1], [id]]) : args.map((run, i) => [run, selections[i]]);
+  if (!jobs.length || (!selected && ![2, 4].includes(args.length)) ||
+      jobs.some(([run, selection]) => !/^run-[a-zA-Z0-9]+$/.test(run) || !/^[a-zA-Z0-9-]+$/.test(selection[0]))) {
     throw new Error('Usage: node cross-check-sv.cjs <baseline-run> <dff-run> [<multibit-and-run> <dff-chain-run>]');
   }
   fs.mkdirSync(runs, { recursive: true });
   const directory = fs.mkdtempSync(path.join(runs, 'external-sv-'));
   console.log('External results: ' + directory);
   const version = invoke(tools + '/bin/iverilog', ['-B', ivl, '-V'], directory, 'version', []);
-  const cases = args.map((run, index) => crossCheck(selections[index], run, path.join(directory, selections[index][0])));
+  const cases = jobs.map(([run, selection]) => crossCheck(selection, run, path.join(directory, selection[0])));
   const summary = { distro, language: 'SystemVerilog 2012 (-g2012)', version: version.split(/\r?\n/)[0], cases };
   writeJson(path.join(directory, 'summary.json'), summary);
   console.log(JSON.stringify(summary));
