@@ -3,6 +3,9 @@ param(
     [Parameter(ParameterSetName = 'Baseline')]
     [switch] $Baseline,
 
+    [Parameter(Mandatory, ParameterSetName = 'TiedAnd')]
+    [switch] $TiedAnd,
+
     [Parameter(Mandatory, ParameterSetName = 'FixedFanOut')]
     [switch] $FixedFanOut,
 
@@ -81,7 +84,9 @@ function Invoke-BuildStep($Tool, $ToolArguments) {
 }
 
 $config = @{ mode = 'baseline'; timeoutMs = $TimeoutMs }
-if ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
+if ($TiedAnd) {
+    $config.mode = 'tied-and'
+} elseif ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
     $config.mode = 'fixed-fan-out'
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedReconvergent') {
     $config.mode = 'fixed-reconvergent'

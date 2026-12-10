@@ -11,6 +11,7 @@
     <Compile Include="FanOutCases.fs" />
     <Compile Include="MultiBitCases.fs" />
     <Compile Include="SequentialCases.fs" />
+    <Compile Include="ComponentCoverage.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 </Project>

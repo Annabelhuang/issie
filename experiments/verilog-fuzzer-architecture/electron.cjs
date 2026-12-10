@@ -22,7 +22,7 @@ function readOptions() {
   if (mode === 'baseline') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 0, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-fan-out') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 3, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-dff-chain' || mode === 'fixed-comb-dff') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 2, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
-  if (mode === 'fixed-dff') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 1, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
+  if (mode === 'fixed-dff' || mode === 'tied-and') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 1, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-multibit-and') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 1, bitWidth: 2, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'fixed-reconvergent') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 4, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
   if (mode === 'seeded-fan-out' && gateCount < 3) {

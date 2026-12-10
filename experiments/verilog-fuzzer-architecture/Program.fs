@@ -166,6 +166,8 @@ let private runCase injection bitWidth testCase =
     let mutable variantSource = null
     let mutable vectors = 0
     let mutable mismatch: obj = null
+    let mutable coverage: obj = null
+    let mutable coverageMs = 0.
     let mutable fanOut = [||]
     let mutable referenceChecks = 0
     let mutable sensitiveOutputs = Set.empty
@@ -202,6 +204,11 @@ let private runCase injection bitWidth testCase =
                 | "fixed-comb-dff", _
                 | "seeded-sequential", Some _ -> SequentialCases.canvas (Option.get sequentialDesign)
                 | "fixed-dff", _ -> fixedDffCanvas ()
+                | "tied-and", _ ->
+                    let a = CanvasBuilder.makeComp 1 0 1 (Input1(1, None)) "A"
+                    let g = CanvasBuilder.makeComp 2 2 1 (GateN(And, 2)) "AND_GATE"
+                    let y = CanvasBuilder.makeComp 3 1 0 (Output 1) "Y"
+                    [a; g; y], [CanvasBuilder.conn a 0 g 0; CanvasBuilder.conn a 0 g 1; CanvasBuilder.conn g 0 y 0]
                 | "fixed-multibit-and", _ -> fixedMultiBitAndCanvas ()
                 | "seeded-multibit", Some seed ->
                     gatePlan <- MultiBitCases.generate seed
@@ -340,6 +347,7 @@ let private runCase injection bitWidth testCase =
                         mismatch <- box sample)
             | None ->
                 stage <- "vector-comparison"
+                let observe, report = ComponentCoverage.observer canvas original
                 let inputOrder = if isReconvergent || isMultiBit then List.rev inputs else inputs
                 let layout, inputBits =
                     inputOrder |> List.mapFold (fun offset (label, width) -> (label, offset, width), offset + width) 0
@@ -357,6 +365,9 @@ let private runCase injection bitWidth testCase =
                         |> Map.ofList
                     let before, after = evaluate original vector, evaluate imported vector
                     vectors <- vectors + 1
+                    let sampleStart = TimeHelpers.getTimeMs ()
+                    observe 0
+                    coverageMs <- coverageMs + (TimeHelpers.getTimeMs () - sampleStart)
                     if isSeededReconvergent || isSeededMultiBit then seenOutput <- Set.add before["Y"] seenOutput
                     if requiresFanOut then
                         if (pattern &&& 1) = 0 then aLow <- before
@@ -406,6 +417,12 @@ let private runCase injection bitWidth testCase =
                                             expected = reference |> Option.map string |> Option.toObj |})
                         mismatch <- box {| inputs = namedValues vector; outputs = outputs |}
                         failwithf "Behaviour mismatch: %A -> %A / %A (expected %A)" vector before after expected
+                let measured = report ()
+                coverage <- box measured
+                if testCase.Id = "fixed-and" || testCase.Mode = "tied-and" then
+                    let gate = measured.instances |> Array.find (fun row -> row.label = "AND_GATE")
+                    let expected = if testCase.Mode = "tied-and" then [|"00"; "11"|] else [|"00"; "01"; "10"; "11"|]
+                    if gate.seen <> expected || gate.theoretical <> 4 then failwithf "Incorrect AND coverage %A" gate
                 match injection with
                 | Some (label, _) ->
                     stage <- "fault-injection-verification"
@@ -448,6 +465,8 @@ let private runCase injection bitWidth testCase =
            stage = if passed then null else stage
            error = Option.toObj failure
            mismatch = mismatch
+           coverage = coverage
+           coverageSampleMs = coverageMs
            fanOut = fanOut
            reconvergence = reconvergence
            outputVaries = outputVaries
@@ -470,7 +489,9 @@ let private runCase injection bitWidth testCase =
 
 let private cases config =
     seq {
-        if config.mode = "fixed-comb-dff" then
+        if config.mode = "tied-and" then
+            yield { Id = "tied-and"; Seed = None; GateCount = 1; Mode = config.mode }
+        elif config.mode = "fixed-comb-dff" then
             yield { Id = "fixed-comb-dff"; Seed = None; GateCount = 2; Mode = config.mode }
         elif config.mode = "fixed-dff-chain" then
             yield { Id = "fixed-dff-chain"; Seed = None; GateCount = 2; Mode = config.mode }
