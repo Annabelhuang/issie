@@ -12,4 +12,4 @@ node node_modules/electron/cli.js experiments/verilog-fuzzer-architecture/viewer
 node scripts/dev.js --once --no-app
 ```
 
-The real Electron window test selected stage 0's older run-Vos5hd, inspected XOR and OR assignments and asserted the Y=0/1 difference. Clicking Replay created run-9md9uC and displayed Reproduced at vector-comparison with the identical first mismatch. Both Issie Fable projects compiled. The automated test opens the same window constructor directly. Native menu selection itself was not exercised.
+The real Electron window test selected stage 0's older run-Vos5hd, inspected XOR and OR assignments and asserted the Y=0/1 difference. Clicking Replay created run-9md9uC and displayed Reproduced at vector-comparison with the identical first mismatch. Both Issie Fable projects compiled. The automated test opens the same window constructor directly. During the final integration run the three Issie bundles were rebuilt and the full app launched with an isolated profile. Invoking the registered native Development submenu item opened the viewer, selecting run-Vos5hd and clicking Replay produced run-1ZZ5jb at vector-comparison.

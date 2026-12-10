@@ -97,6 +97,7 @@ function Invoke-BuildStep($Tool, $ToolArguments) {
 }
 
 $config = @{ mode = 'baseline'; timeoutMs = $TimeoutMs }
+if ($RegisterPair -and -not $Sequential) { throw '-RegisterPair requires -Sequential.' }
 if ($TiedAnd) {
     $config.mode = 'tied-and'
 } elseif ($PSCmdlet.ParameterSetName -eq 'FixedFanOut') {
@@ -119,11 +120,24 @@ if ($TiedAnd) {
         throw 'Choose at most one of -FanOut, -Reconvergent and -MultiBit.'
     }
     if ($RandomCircuit) {
-        if ($MultiBit -or $FanOut -or $Reconvergent -or $PSBoundParameters.ContainsKey('BitWidth')) {
+        if ($MultiBit -or $FanOut -or $Reconvergent) {
             throw 'RandomCircuit requires a separate generation mode.'
         }
         $config += @{sizePolicy = $SizePolicy; stopPercent = $StopPercent; inputCount = $InputCount; weights = [int[]]($Weights.Split(','))}
         $config.mode = 'random'
+        if ($PSBoundParameters.ContainsKey('BitWidth')) {
+            if (($PSBoundParameters.ContainsKey('SizePolicy') -and $SizePolicy -ne 'fixed') -or
+                ($PSBoundParameters.ContainsKey('Weights') -and $Weights -ne '1,1,1,0,0,0') -or
+                $InputCount -ne 2 -or $PSBoundParameters.ContainsKey('StopPercent')) {
+                throw 'Wide circuits use two inputs, a fixed size and equal AND/OR/XOR weights.'
+            }
+            if ($GateCount -lt 4) { throw 'Wide circuits need at least four gates for the split/join pair.' }
+            $config.mode = 'random-wide'
+            $config.bitWidth = $BitWidth
+            $config.inputCount = 2
+            $config.sizePolicy = 'fixed'
+            $config.weights = @(1,1,1,0,0,0)
+        }
     } elseif ($Sequential) {
         $config.mode = if ($RegisterPair) { 'register-pair' } else { 'seeded-sequential' }
     } elseif ($MultiBit) {

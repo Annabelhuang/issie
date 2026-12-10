@@ -43,14 +43,40 @@ let generate seed limit policy stop inputCount (weights: int array) =
                             |> Array.mapi (fun i signal -> $"Y{i}", signal)
     { inputs = inputs; nodes = nodes; outputs = outputs }
 
-let canvas (design: Design) : CanvasState =
-    let inputs = design.inputs |> Array.mapi (fun i name -> makeComp (i + 1) 0 1 (Input1(1, None)) name)
+let generateWide seed count width =
+    if not (List.contains width [2;3]) || count < 4 || count > 10 then invalidArg "count" "Expected width 2/3 and 4–10 gates"
+    let rng = System.Random(seed)
+    let node label op inputs outputs = { label = label; op = op; inputs = inputs; outputs = outputs }
+    let prefix =
+        [|node "S1" "SPLIT" [|"A"|] [|"AL";"AH"|]; node "S2" "SPLIT" [|"B"|] [|"BL";"BH"|]
+          node "J1" "JOIN" [|"AL";"BH"|] [|"X"|]; node "J2" "JOIN" [|"BL";"AH"|] [|"Z"|]|]
+    let mutable pool = [|"A";"B";"X";"Z"|]
+    let logic = Array.init (count - 4) (fun index ->
+        let op = operations[rng.Next(3)]
+        let inputs = Array.init 2 (fun _ -> pool[rng.Next(pool.Length)])
+        let name = $"G{index + 1}"
+        pool <- Array.append pool [|name|]
+        node name op inputs [|name|])
+    let nodes = Array.append prefix logic
+    let used = nodes |> Array.collect (fun n -> n.inputs) |> Set.ofArray
+    let outputs = pool |> Array.filter (used.Contains >> not) |> Array.mapi (fun i s -> $"Y{i}", s)
+    { inputs = [|"A";"B"|]; nodes = nodes; outputs = outputs }
+
+let canvas width (design: Design) : CanvasState =
+    let inputs = design.inputs |> Array.mapi (fun i name -> makeComp (i + 1) 0 1 (Input1(width, None)) name)
     let mutable drivers = inputs |> Array.map (fun c -> c.Label, (c, 0)) |> Map.ofArray
     let connect target index name =
         let source, port = Map.find name drivers
         conn source port target index
     let buildGate i (node: Node) =
-        let kind, ins, outs = spec node.op
+        let kind, ins, outs =
+            match node.op with
+            | "SPLIT" -> SplitWire 1, 1, 2
+            | "JOIN" -> MergeWires, 2, 1
+            | "AND" when width > 1 -> NbitsAnd width, 2, 1
+            | "OR" when width > 1 -> NbitsOr width, 2, 1
+            | "XOR" when width > 1 -> NbitsXor(width,None), 2, 1
+            | op -> spec op
         if node.inputs.Length <> ins || node.outputs.Length <> outs then failwithf "Port count on %s" node.label
         let part = makeComp (inputs.Length + i + 1) ins outs kind node.label
         // Resolve all drivers before publishing outputs. Missing and forward references fail here.
@@ -62,7 +88,7 @@ let canvas (design: Design) : CanvasState =
     let gates, wires = design.nodes |> Array.mapi buildGate |> Array.unzip
     if design.outputs.Length = 0 then failwith "No primary output"
     let buildOutput i (label, signal) =
-        let pin = makeComp (inputs.Length + gates.Length + i + 1) 1 0 (Output 1) label
+        let pin = makeComp (inputs.Length + gates.Length + i + 1) 1 0 (Output width) label
         pin, connect pin 0 signal
     let outputs, pins = design.outputs |> Array.mapi buildOutput |> Array.unzip
     Array.concat [inputs; gates; outputs] |> Array.toList,
@@ -73,6 +99,8 @@ let expected design vector =
         let x = node.inputs |> Array.map (fun s -> values[s])
         let result =
             match node.op with
+            | "SPLIT" -> [|x[0] &&& 1I; x[0] >>> 1|]
+            | "JOIN" -> [|x[0] ||| (x[1] <<< 1)|]
             | "AND" -> [|x[0] &&& x[1]|]
             | "OR" -> [|x[0] ||| x[1]|]
             | "XOR" -> [|x[0] ^^^ x[1]|]

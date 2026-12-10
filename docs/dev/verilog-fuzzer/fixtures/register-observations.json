@@ -1,0 +1,670 @@
+{
+ "config": {
+  "sizePolicy": "stop",
+  "stopPercent": 25,
+  "inputCount": 2,
+  "weights": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "mode": "register-pair",
+  "firstSeed": 6300,
+  "lastSeed": 6302,
+  "gateCount": 0,
+  "bitWidth": 1,
+  "timeoutMs": 30000,
+  "injectOutputMismatch": false,
+  "injectParseError": false
+ },
+ "seed": 6300,
+ "design": null,
+ "timingSamples": [
+  {
+   "cycle": 1,
+   "tick": 0,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 1,
+   "tick": 1,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 2,
+   "tick": 1,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 2,
+   "tick": 2,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 3,
+   "tick": 2,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 3,
+   "tick": 3,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 4,
+   "tick": 3,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 4,
+   "tick": 4,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 5,
+   "tick": 4,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 5,
+   "tick": 5,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 6,
+   "tick": 5,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 6,
+   "tick": 6,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 7,
+   "tick": 6,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 7,
+   "tick": 7,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 8,
+   "tick": 7,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 8,
+   "tick": 8,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 9,
+   "tick": 8,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 9,
+   "tick": 9,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 0
+    },
+    {
+     "port": "EN",
+     "value": 0
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 10,
+   "tick": 9,
+   "phase": "before-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "Q"
+    },
+    {
+     "expected": 0,
+     "imported": 0,
+     "original": 0,
+     "port": "QE"
+    }
+   ]
+  },
+  {
+   "cycle": 10,
+   "tick": 10,
+   "phase": "after-edge",
+   "inputs": [
+    {
+     "port": "D",
+     "value": 1
+    },
+    {
+     "port": "EN",
+     "value": 1
+    }
+   ],
+   "outputs": [
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "Q"
+    },
+    {
+     "expected": 1,
+     "imported": 1,
+     "original": 1,
+     "port": "QE"
+    }
+   ]
+  }
+ ],
+ "transitions": [
+  {
+   "d": 1,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 1,
+   "en": 1,
+   "newQ": 1,
+   "oldQ": 0
+  },
+  {
+   "d": 0,
+   "en": 0,
+   "newQ": 1,
+   "oldQ": 1
+  },
+  {
+   "d": 0,
+   "en": 1,
+   "newQ": 0,
+   "oldQ": 1
+  },
+  {
+   "d": 0,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 0,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 1,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 1,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 0,
+   "en": 0,
+   "newQ": 0,
+   "oldQ": 0
+  },
+  {
+   "d": 1,
+   "en": 1,
+   "newQ": 1,
+   "oldQ": 0
+  }
+ ],
+ "vectorSamples": []
+}

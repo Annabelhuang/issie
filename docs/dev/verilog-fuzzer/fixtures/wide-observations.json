@@ -1,0 +1,523 @@
+{
+ "config": {
+  "sizePolicy": "fixed",
+  "stopPercent": 25,
+  "inputCount": 2,
+  "weights": [
+   1,
+   1,
+   1,
+   0,
+   0,
+   0
+  ],
+  "mode": "random-wide",
+  "firstSeed": 6400,
+  "lastSeed": 6415,
+  "gateCount": 8,
+  "bitWidth": 3,
+  "timeoutMs": 30000,
+  "injectOutputMismatch": false,
+  "injectParseError": false
+ },
+ "seed": 6400,
+ "stimulusSeed": 11455,
+ "design": {
+  "inputs": [
+   "A",
+   "B"
+  ],
+  "nodes": [
+   {
+    "label": "S1",
+    "op": "SPLIT",
+    "inputs": [
+     "A"
+    ],
+    "outputs": [
+     "AL",
+     "AH"
+    ]
+   },
+   {
+    "label": "S2",
+    "op": "SPLIT",
+    "inputs": [
+     "B"
+    ],
+    "outputs": [
+     "BL",
+     "BH"
+    ]
+   },
+   {
+    "label": "J1",
+    "op": "JOIN",
+    "inputs": [
+     "AL",
+     "BH"
+    ],
+    "outputs": [
+     "X"
+    ]
+   },
+   {
+    "label": "J2",
+    "op": "JOIN",
+    "inputs": [
+     "BL",
+     "AH"
+    ],
+    "outputs": [
+     "Z"
+    ]
+   },
+   {
+    "label": "G1",
+    "op": "AND",
+    "inputs": [
+     "X",
+     "B"
+    ],
+    "outputs": [
+     "G1"
+    ]
+   },
+   {
+    "label": "G2",
+    "op": "OR",
+    "inputs": [
+     "Z",
+     "X"
+    ],
+    "outputs": [
+     "G2"
+    ]
+   },
+   {
+    "label": "G3",
+    "op": "OR",
+    "inputs": [
+     "B",
+     "G1"
+    ],
+    "outputs": [
+     "G3"
+    ]
+   },
+   {
+    "label": "G4",
+    "op": "AND",
+    "inputs": [
+     "X",
+     "A"
+    ],
+    "outputs": [
+     "G4"
+    ]
+   }
+  ],
+  "outputs": [
+   [
+    "Y0",
+    "G2"
+   ],
+   [
+    "Y1",
+    "G3"
+   ],
+   [
+    "Y2",
+    "G4"
+   ]
+  ]
+ },
+ "timingSamples": [],
+ "transitions": [],
+ "vectorSamples": [
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "0"
+    },
+    {
+     "port": "B",
+     "value": "0"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y0"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y1"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "7"
+    },
+    {
+     "port": "B",
+     "value": "0"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "0"
+    },
+    {
+     "port": "B",
+     "value": "7"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y1"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "7"
+    },
+    {
+     "port": "B",
+     "value": "7"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y1"
+    },
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "6"
+    },
+    {
+     "port": "B",
+     "value": "0"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "6",
+     "imported": "6",
+     "original": "6",
+     "port": "Y0"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y1"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "3"
+    },
+    {
+     "port": "B",
+     "value": "7"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y1"
+    },
+    {
+     "expected": "3",
+     "imported": "3",
+     "original": "3",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "3"
+    },
+    {
+     "port": "B",
+     "value": "5"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "5",
+     "imported": "5",
+     "original": "5",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "3"
+    },
+    {
+     "port": "B",
+     "value": "4"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "4",
+     "imported": "4",
+     "original": "4",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "6"
+    },
+    {
+     "port": "B",
+     "value": "7"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y1"
+    },
+    {
+     "expected": "6",
+     "imported": "6",
+     "original": "6",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "3"
+    },
+    {
+     "port": "B",
+     "value": "0"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "3",
+     "imported": "3",
+     "original": "3",
+     "port": "Y0"
+    },
+    {
+     "expected": "0",
+     "imported": "0",
+     "original": "0",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "1"
+    },
+    {
+     "port": "B",
+     "value": "3"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "3",
+     "imported": "3",
+     "original": "3",
+     "port": "Y0"
+    },
+    {
+     "expected": "3",
+     "imported": "3",
+     "original": "3",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  },
+  {
+   "inputs": [
+    {
+     "port": "A",
+     "value": "7"
+    },
+    {
+     "port": "B",
+     "value": "1"
+    }
+   ],
+   "outputs": [
+    {
+     "expected": "7",
+     "imported": "7",
+     "original": "7",
+     "port": "Y0"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y1"
+    },
+    {
+     "expected": "1",
+     "imported": "1",
+     "original": "1",
+     "port": "Y2"
+    }
+   ]
+  }
+ ]
+}

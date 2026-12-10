@@ -20,8 +20,12 @@ function readOptions() {
     throw new Error('Fault injection requires reconvergent seed 5006 with 6 gates');
   }
   if (mode === 'baseline') return { mode, firstSeed: 0, lastSeed: 0, gateCount: 0, bitWidth: 1, timeoutMs, injectOutputMismatch, injectParseError };
-  if (mode === 'random') {
+  if (mode === 'random' || mode === 'random-wide') {
     const { sizePolicy, stopPercent, inputCount, weights } = JSON.parse(raw);
+    if (mode === 'random-wide' && (![2, 3].includes(bitWidth) || gateCount < 4 ||
+        inputCount !== 2 || sizePolicy !== 'fixed' || String(weights) !== '1,1,1,0,0,0')) {
+      throw new Error('Wide circuits require 2/3-bit buses, two inputs and a fixed 4–10 node budget');
+    }
     if (!isInt32(firstSeed) || !isInt32(lastSeed) || firstSeed > lastSeed ||
         !Number.isInteger(gateCount) || gateCount < 1 || gateCount > 10 ||
         !['uniform', 'stop', 'fixed'].includes(sizePolicy) ||

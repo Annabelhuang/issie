@@ -167,6 +167,8 @@ let private replaceG6Assignment replacement (source: string) =
 let private runCase injection (config: RunConfig) testCase =
     let bitWidth = config.bitWidth
     let mutable randomDesign = None
+    let wide = testCase.Mode = "random-wide"
+    let stimulusSeed = (defaultArg testCase.Seed 0) ^^^ 13759
     let mutable stage = "generation"
     let mutable source = null
     let mutable fpgaSource = null
@@ -208,10 +210,12 @@ let private runCase injection (config: RunConfig) testCase =
         try
             let canvas =
                 match testCase.Mode, testCase.Seed with
-                | "random", Some seed ->
-                    let design = RandomCircuit.generate seed testCase.GateCount config.sizePolicy config.stopPercent config.inputCount config.weights
+                | ("random" | "random-wide"), Some seed ->
+                    let design =
+                        if wide then RandomCircuit.generateWide seed testCase.GateCount bitWidth
+                        else RandomCircuit.generate seed testCase.GateCount config.sizePolicy config.stopPercent config.inputCount config.weights
                     randomDesign <- Some design
-                    let generated = RandomCircuit.canvas design
+                    let generated = RandomCircuit.canvas bitWidth design
                     stage <- "legality"
                     match CanvasStateAnalyser.analyseState generated [] |> fst with
                     | Some error -> failwithf "%A" error.ErrType
@@ -329,7 +333,7 @@ let private runCase injection (config: RunConfig) testCase =
                                      importedInputs = describe importedInputs; importedOutputs = describe importedOutputs |}
                 if inputs <> [ "A", bitWidth; "B", bitWidth ] || outputs <> [ "Y", bitWidth ] then
                     failwithf "Expected %d-bit ports A, B and Y" bitWidth
-            elif inputs |> List.exists (fun (_, width) -> width <> 1) then
+            elif inputs |> List.exists (fun (_, width) -> width <> (if wide then bitWidth else 1)) then
                 failwith "Expected one-bit inputs"
             if importedInputs <> inputs || importedOutputs <> outputs then
                 failwithf "Port signature mismatch: original %A / %A; imported %A / %A" inputs outputs importedInputs importedOutputs
@@ -375,7 +379,13 @@ let private runCase injection (config: RunConfig) testCase =
                     failwith "Expected A as the first input"
                 let mutable aLow = Map.empty
                 let mutable seenOutput = Set.empty
-                for pattern in 0 .. vectorCount - 1 do
+                let patterns =
+                    if wide then
+                        let rng = System.Random(stimulusSeed)
+                        let mask = (1 <<< bitWidth) - 1
+                        [0; mask; mask <<< bitWidth; vectorCount - 1] @ [for _ in 1..8 -> rng.Next(vectorCount)]
+                    else [0 .. vectorCount - 1]
+                for pattern in patterns do
                     let vector =
                         layout
                         |> List.map (fun (label, offset, width) ->
@@ -395,7 +405,7 @@ let private runCase injection (config: RunConfig) testCase =
 
                     let expected =
                         match testCase.Mode with
-                        | "random" -> Some (RandomCircuit.expected (Option.get randomDesign) vector)
+                        | "random" | "random-wide" -> Some (RandomCircuit.expected (Option.get randomDesign) vector)
                         | "fixed-reconvergent" -> Some (FanOutCases.reconvergentExpected vector)
                         | "fixed-fan-out" -> Some (FanOutCases.fixedExpected vector)
                         | "fixed-multibit-and" -> Some (Map [ "Y", vector["A"] &&& vector["B"] ])
@@ -467,6 +477,7 @@ let private runCase injection (config: RunConfig) testCase =
     let result =
         {| id = testCase.Id
            seed = seed
+           stimulusSeed = if wide then box stimulusSeed else null
            gateCount = randomDesign |> Option.map (fun d -> d.nodes.Length)
                        |> Option.defaultValue (sequentialDesign |> Option.map SequentialCases.gateCount |> Option.defaultValue testCase.GateCount)
            design = randomDesign |> Option.map box |> Option.toObj
