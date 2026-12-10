@@ -315,6 +315,8 @@ open JSHelpers
 /// Edit and View in TopMenuView - or in a context menu.
 let devMenu (dispatch) =
     makeMenuGen (debugLevel > 0) false "Development" [
+        makeDebugItem "Verilog Round-trip Failures" None (fun _ ->
+            emitJsStatement () "window.issieBridge.openFuzzerViewer()")
         // Which simulator runs. The sidecar is the default and the intended one; the renderer's own
         // simulator is kept for development - see Model.SimulateInRenderer - and these two items are
         // the only way to reach it from the app.

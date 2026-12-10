@@ -994,6 +994,10 @@ let private onSync (channel: string) (handler: obj -> obj) =
 
 /// Register every bridge channel. Called once, before any window exists.
 let register () =
+    onSync "issie:fuzzerViewer" (fun _ ->
+        if isDev () then
+            emitJsStatement () "__non_webpack_require__(require('path').join(process.cwd(),'experiments/verilog-fuzzer-architecture/failure-viewer.cjs')).open()"
+        box null)
     onSync "issie:setApplicationMenu" (fun args ->
         setApplicationMenu (unbox args)
         box null)

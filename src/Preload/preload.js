@@ -25,6 +25,7 @@ const fsOp = (op, extra) => {
 };
 
 const api = {
+  openFuzzerViewer: () => sync('issie:fuzzerViewer', null),
   // Constants, read once here rather than exposed as calls. platform, staticDir and the rest cannot
   // change while the process lives, so as data they cost no round trips at all - and __static in
   // particular *has* to arrive this way, being a webpack substitution that expands to an expression
