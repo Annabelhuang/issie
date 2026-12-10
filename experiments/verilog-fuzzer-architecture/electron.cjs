@@ -109,7 +109,11 @@ function run(config) {
     window.webContents.on('console-message', ({ message }) => {
       try {
         if (message.startsWith('FUZZ_CASE ')) {
-          const { source, variantSource, ...result } = JSON.parse(message.slice('FUZZ_CASE '.length));
+          const { source, fpgaSource, variantSource, ...result } = JSON.parse(message.slice('FUZZ_CASE '.length));
+          if (typeof fpgaSource === 'string') {
+            result.fpgaVerilogFile = `case-${passed + failed + 1}-fpga.v`;
+            fs.writeFileSync(path.join(output, result.fpgaVerilogFile), fpgaSource);
+          }
           if (typeof source === 'string') {
             result.verilogFile = `case-${passed + failed + 1}.v`;
             fs.writeFileSync(path.join(output, result.verilogFile), source);

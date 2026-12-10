@@ -162,6 +162,7 @@ let private replaceG6Assignment replacement (source: string) =
 let private runCase injection bitWidth testCase =
     let mutable stage = "generation"
     let mutable source = null
+    let mutable fpgaSource = null
     let mutable variantSource = null
     let mutable vectors = 0
     let mutable mismatch: obj = null
@@ -241,6 +242,8 @@ let private runCase injection bitWidth testCase =
             let original = start "original" canvas
             stage <- "export"
             source <- Verilog.getVerilog Verilog.ForSynthesis original.FastSim Verilog.Release
+            if isDff then
+                fpgaSource <- Verilog.getVerilog Verilog.ForFpgaSynthesis original.FastSim Verilog.Release
             let escaped = source.Replace("\r", "").Replace("\n", "\\n")
             printfn "VERILOG %s %s" testCase.Id escaped
 
@@ -459,6 +462,7 @@ let private runCase injection bitWidth testCase =
            outputsAffectedByA = Set.toArray sensitiveOutputs
            injection = injection |> Option.map fst |> Option.toObj
            source = source
+           fpgaSource = fpgaSource
            variantSource = variantSource |}
     printfn "FUZZ_CASE %s" (stringify (box result))
 #endif
